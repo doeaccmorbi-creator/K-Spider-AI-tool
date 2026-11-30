@@ -35,30 +35,27 @@ const rateLimitMap = new Map();
 const RATE_LIMIT = 100;        // requests per window
 const RATE_WINDOW = 60 * 60 * 1000; // 1 hour in ms
 
-// ── Allowed origins (add your domain here) ──
+// ── Allowed origins: EXACT match only (no startsWith) ──
 const ALLOWED_ORIGINS = [
   'https://www.kspiderai.in',
   'https://kspiderai.in',
-  'https://claude.ai',
-  'http://localhost',
-  'http://127.0.0.1',
-  // Add your hosting domain:
-  // 'https://yourdomain.com',
 ];
+const MAX_BODY_BYTES = 60000; // reject oversized requests
 
-function getAllowedOrigin(request) {
-  const origin = request.headers.get('Origin') || '';
-  if (ALLOWED_ORIGINS.some(o => origin.startsWith(o))) return origin;
-  // Allow all localhost/file for development
-  if (origin.startsWith('http://localhost') || origin.startsWith('http://127')) return origin;
-  return ALLOWED_ORIGINS[0]; // default to kspiderai.in
+function isAllowedOrigin(origin, env) {
+  if (ALLOWED_ORIGINS.includes(origin)) return true;
+  // Local testing only if you set env var ALLOW_LOCAL=1 in Cloudflare (leave unset in production)
+  if (env && env.ALLOW_LOCAL === '1' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
+  return false;
 }
 
-function corsHeaders(request) {
+function corsHeaders(request, env) {
+  const origin = request.headers.get('Origin') || '';
   return {
-    'Access-Control-Allow-Origin': getAllowedOrigin(request),
+    'Access-Control-Allow-Origin': isAllowedOrigin(origin, env) ? origin : ALLOWED_ORIGINS[0],
+    'Vary': 'Origin',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, x-ks-tool, anthropic-version',
+    'Access-Control-Allow-Headers': 'Content-Type, x-ks-tool, anthropic-version, x-provider',
     'Access-Control-Max-Age': '86400',
   };
 }
@@ -79,7 +76,15 @@ export default {
   async fetch(request, env, ctx) {
     // ── CORS Preflight ──
     if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: corsHeaders(request) });
+      return new Response(null, { status: 204, headers: corsHeaders(request, env) });
+    }
+
+    // ── Block any browser origin that is not ours (403) ──
+    const _origin = request.headers.get('Origin') || '';
+    if (!isAllowedOrigin(_origin, env)) {
+      return new Response(JSON.stringify({ error: { message: 'Forbidden origin' } }), {
+        status: 403, headers: { 'Content-Type': 'application/json', ...corsHeaders(request, env) }
+      });
     }
 
     // ── Only POST to /v1/messages ──
@@ -87,7 +92,7 @@ export default {
     if (request.method !== 'POST' || !url.pathname.endsWith('/v1/messages')) {
       return new Response(JSON.stringify({ error: { message: 'Invalid endpoint' } }), {
         status: 404,
-        headers: { 'Content-Type': 'application/json', ...corsHeaders(request) }
+        headers: { 'Content-Type': 'application/json', ...corsHeaders(request, env) }
       });
     }
 
@@ -104,7 +109,7 @@ export default {
           'Content-Type': 'application/json',
           'X-RateLimit-Remaining': '0',
           'X-RateLimit-Reset': String(rl.reset),
-          ...corsHeaders(request)
+          ...corsHeaders(request, env)
         }
       });
     }
@@ -112,11 +117,17 @@ export default {
     // ── Parse & Validate body ──
     let body;
     try {
-      body = await request.json();
+      const raw = await request.text();
+      if (raw.length > MAX_BODY_BYTES) {
+        return new Response(JSON.stringify({ error: { message: 'Request too large' } }), {
+          status: 413, headers: { 'Content-Type': 'application/json', ...corsHeaders(request, env) }
+        });
+      }
+      body = JSON.parse(raw);
     } catch {
       return new Response(JSON.stringify({ error: { message: 'Invalid JSON body' } }), {
         status: 400,
-        headers: { 'Content-Type': 'application/json', ...corsHeaders(request) }
+        headers: { 'Content-Type': 'application/json', ...corsHeaders(request, env) }
       });
     }
 
@@ -142,7 +153,7 @@ export default {
         error: { message: 'Server configuration error. Contact admin.' } 
       }), {
         status: 500,
-        headers: { 'Content-Type': 'application/json', ...corsHeaders(request) }
+        headers: { 'Content-Type': 'application/json', ...corsHeaders(request, env) }
       });
     }
 
@@ -187,7 +198,7 @@ export default {
         headers: {
           'Content-Type': 'application/json',
           'X-RateLimit-Remaining': String(rl.remaining),
-          ...corsHeaders(request)
+          ...corsHeaders(request, env)
         }
       });
     } catch (err) {
@@ -195,7 +206,7 @@ export default {
         error: { message: 'Upstream API error: ' + err.message } 
       }), {
         status: 502,
-        headers: { 'Content-Type': 'application/json', ...corsHeaders(request) }
+        headers: { 'Content-Type': 'application/json', ...corsHeaders(request, env) }
       });
     }
   }
