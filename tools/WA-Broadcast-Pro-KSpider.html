@@ -3392,7 +3392,7 @@ async function ksFetch(body){
   var apiKey = getApiKey();
   var isProxy = !apiKey || !apiKey.startsWith('sk-ant');
   /* KSpider AI Proxy — rate-limited, no key stored, for demo/free tier only */
-  var KS_PROXY_URL = 'https://ks-api-proxy.kspiderai.workers.dev/v1/messages';
+  var KS_PROXY_URL = '/api/ai/v1/messages';
   var endpoint = isProxy ? KS_PROXY_URL : 'https://api.anthropic.com/v1/messages';
   var headers = {'Content-Type':'application/json','anthropic-version':'2023-06-01'};
   if(isProxy){
@@ -5979,7 +5979,7 @@ async function _ksClaude(key,body){
   if(!r.ok)throw new Error('Claude '+r.status);return await r.json();
 }
 async function _ksProxy(body){
-  var r=await fetch('https://ks-api-proxy.kspiderai.workers.dev/v1/messages',{method:'POST',
+  var r=await fetch('/api/ai/v1/messages',{method:'POST',
     headers:{'Content-Type':'application/json','anthropic-version':'2023-06-01','x-ks-tool':'wa-broadcast-pro'},
     body:JSON.stringify(body)});
   if(!r.ok)throw new Error('Proxy '+r.status);return await r.json();
