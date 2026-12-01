@@ -1754,7 +1754,7 @@ function submitDoubt(e){
 function fetchAIAnswer(subject, chapter, question){
   const chapterTitle = (DATA.titles[subject] && DATA.titles[subject][chapter]) || '';
   const prompt = `You are a NEET/JEE tutor helping a Class 11 student. Subject: ${subject}, Chapter ${chapter} (${chapterTitle}). The student's doubt: "${question}". Give a clear, exam-focused answer in simple language, under 130 words. No preamble, start straight with the explanation.`;
-  return fetch('https://ks-api-proxy.kspiderai.workers.dev/v1/messages', {
+  return fetch('/api/ai/v1/messages', {
     method: 'POST',
     headers: {'Content-Type':'application/json'},
     body: JSON.stringify({

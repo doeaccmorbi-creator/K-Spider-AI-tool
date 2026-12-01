@@ -63,7 +63,7 @@ window.tutorAI=function(){
   var prompt='You are a friendly NEET/JEE tutor. Explain step by step why option '+L(s.a)+' is correct for this question, and mention the common trap. '+langTxt+' Maximum 130 words, no markdown.\nQuestion: '+s.q+'\nOptions: '+s.o.map(function(o,i){ return L(i)+') '+o; }).join('  ')+'\nCorrect option: '+L(s.a)+') '+s.o[s.a]+(s.e?'\nGiven explanation: '+s.e:'');
   var done=function(t){ TU.busy=false; TU.ai[id]=t; if(TU.src===s) draw(); };
   var ctl=new AbortController(), to=setTimeout(function(){ ctl.abort(); },20000);
-  fetch('https://ks-api-proxy.kspiderai.workers.dev/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:350,messages:[{role:'user',content:prompt}]})})
+  fetch('/api/ai/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:350,messages:[{role:'user',content:prompt}]})})
     .then(function(r){ return r.json(); }).then(function(d){ clearTimeout(to); var t=((d&&d.content)||[]).map(function(b){ return b.text; }).filter(Boolean).join('\n').trim();
       done(t?esc(t).replace(/\n/g,'<br>')+'<div style="font-size:11.5px;color:var(--muted);margin-top:8px">AI can make mistakes — check with your teacher if unsure.</div>':'The AI helper could not answer right now. Your hints and the written explanation above still work.'); })
     .catch(function(){ clearTimeout(to); done('The AI helper is busy or offline right now. Your hints and the written explanation above still work.'); });

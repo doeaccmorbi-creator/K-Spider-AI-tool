@@ -39,7 +39,7 @@ self.addEventListener('activate', event => {
 function isLiveApi(u) {
   return u.includes('firestore.googleapis.com') || u.includes('identitytoolkit') || u.includes('securetoken')
     || u.includes('firebaseapp.com') || u.includes('firebaseio.com') || u.includes('emailjs.com')
-    || u.includes('ytimg.com') || u.includes('youtube.com/oembed') || u.includes('ks-api-proxy') || u.includes('apis.google.com') || u.includes('google.com/recaptcha')
+    || u.includes('ytimg.com') || u.includes('youtube.com/oembed') || u.includes('ks-api-proxy') || u.includes('/api/ai/') || u.includes('apis.google.com') || u.includes('google.com/recaptcha')
     || (u.includes('googleapis.com') && !u.includes('fonts.googleapis.com'));
 }
 function isLibrary(u) {
