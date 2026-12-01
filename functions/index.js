@@ -275,3 +275,6 @@ exports.ksAiProxy = onRequest(
     }
   }
 );
+
+// ── Razorpay online payments (createRazorpayOrder, verifyRazorpayPayment, razorpayWebhook) ──
+Object.assign(exports, require('./razorpay'));
