@@ -146,52 +146,75 @@ async function handle(request, env) {
     // Remove any injected api_key from body
     delete body.api_key;
 
-    // ── Get API key from environment variable ──
-    const apiKey = env.ANTHROPIC_API_KEY;
-    if (!apiKey) {
-      return new Response(JSON.stringify({ 
-        error: { message: 'Server configuration error. Contact admin.' } 
-      }), {
-        status: 500,
-        headers: { 'Content-Type': 'application/json', ...corsHeaders(request, env) }
+    // ── Keys from environment (also accepts the names typed in the Cloudflare dashboard) ──
+    const pick = (...names) => { for (const n of names) { const v = env[n]; if (v && String(v).trim()) return String(v).trim(); } return ''; };
+    const ANTHROPIC_KEY = pick('ANTHROPIC_API_KEY', 'claude api ke', 'claude api key');
+    const GROQ_KEY      = pick('GROQ_API_KEY', 'GROQ AI FREE FOR EVER');
+    const GEMINI_KEY    = pick('GEMINI_API_KEY', 'google ai studio api key');
+
+    const wanted = request.headers.get('x-provider') || '';
+    // Order: requested provider -> Anthropic (if key exists) -> Groq (free) -> Gemini (free)
+    let provider = '';
+    if (wanted === 'groq' && GROQ_KEY) provider = 'groq';
+    else if (wanted === 'gemini' && GEMINI_KEY) provider = 'gemini';
+    else if (ANTHROPIC_KEY) provider = 'anthropic';
+    else if (GROQ_KEY) provider = 'groq';
+    else if (GEMINI_KEY) provider = 'gemini';
+    const order = [provider, 'anthropic', 'groq', 'gemini'].filter((p, i, a) => p && a.indexOf(p) === i &&
+      ((p === 'anthropic' && ANTHROPIC_KEY) || (p === 'groq' && GROQ_KEY) || (p === 'gemini' && GEMINI_KEY)));
+    if (!provider) {
+      return new Response(JSON.stringify({ error: { message: 'Server configuration error. Contact admin.' } }), {
+        status: 500, headers: { 'Content-Type': 'application/json', ...corsHeaders(request, env) }
       });
     }
 
-    // ── Detect provider from body or header ──
-    const useGroq = request.headers.get('x-provider') === 'groq';
-    const GROQ_KEY = env.GROQ_API_KEY || '';
+    // Flatten Anthropic-style content (string or array of blocks) to plain text for Groq / Gemini
+    const textOf = (c) => typeof c === 'string' ? c :
+      Array.isArray(c) ? c.map(x => (x && x.type === 'text') ? x.text : '').filter(Boolean).join('\n') : '';
 
-    // ── Forward to correct provider ──
     try {
+     let data, anthropicRes;
+     for (let idx = 0; idx < order.length; idx++) {
+      provider = order[idx];
       let upstreamURL, upstreamHeaders, upstreamBody;
 
-      if(useGroq && GROQ_KEY) {
-        // Convert Anthropic format → OpenAI/Groq format
+      if (provider === 'groq') {
         const groqMessages = [];
-        if(body.system) groqMessages.push({role:'system',content:body.system});
-        if(body.messages) groqMessages.push(...body.messages);
+        if (body.system) groqMessages.push({ role: 'system', content: textOf(body.system) });
+        for (const m of (body.messages || [])) groqMessages.push({ role: m.role === 'assistant' ? 'assistant' : 'user', content: textOf(m.content) });
         upstreamURL = 'https://api.groq.com/openai/v1/chat/completions';
-        upstreamHeaders = {'Content-Type':'application/json','Authorization':'Bearer '+GROQ_KEY};
-        upstreamBody = {model:'llama-3.3-70b-versatile',max_tokens:body.max_tokens||800,messages:groqMessages};
+        upstreamHeaders = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + GROQ_KEY };
+        upstreamBody = { model: 'llama-3.3-70b-versatile', max_tokens: Math.min(body.max_tokens || 800, 4000), messages: groqMessages };
+      } else if (provider === 'gemini') {
+        const contents = (body.messages || []).map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: textOf(m.content) }] }));
+        upstreamURL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
+        upstreamHeaders = { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY };
+        upstreamBody = { contents, generationConfig: { maxOutputTokens: Math.min(body.max_tokens || 800, 4000) } };
+        if (body.system) upstreamBody.systemInstruction = { parts: [{ text: textOf(body.system) }] };
       } else {
         upstreamURL = 'https://api.anthropic.com/v1/messages';
-        upstreamHeaders = {'Content-Type':'application/json','anthropic-version':'2023-06-01','x-api-key':apiKey};
+        upstreamHeaders = { 'Content-Type': 'application/json', 'anthropic-version': '2023-06-01', 'x-api-key': ANTHROPIC_KEY };
         upstreamBody = body;
       }
 
-      const anthropicRes = await fetch(upstreamURL, {
+      anthropicRes = await fetch(upstreamURL, {
         method: 'POST',
         headers: upstreamHeaders,
         body: JSON.stringify(upstreamBody),
       });
 
-      const rawData = await anthropicRes.json();
+      let rawData; try { rawData = await anthropicRes.json(); } catch { rawData = {}; }
 
-      // Normalize Groq response to Anthropic format
-      let data = rawData;
-      if(useGroq && rawData.choices) {
-        data = {content:[{type:'text',text:rawData.choices[0]?.message?.content||''}],model:rawData.model,usage:rawData.usage};
+      // Normalize every provider to Anthropic format (what the tools expect)
+      data = rawData;
+      if (provider === 'groq' && rawData.choices) {
+        data = { content: [{ type: 'text', text: rawData.choices[0]?.message?.content || '' }], model: rawData.model, usage: rawData.usage };
+      } else if (provider === 'gemini' && rawData.candidates) {
+        const t = (rawData.candidates[0]?.content?.parts || []).map(x => x.text || '').join('');
+        data = { content: [{ type: 'text', text: t }], model: 'gemini-2.0-flash' };
       }
+      if (anthropicRes.ok || idx === order.length - 1) break; // success, or no more providers to try
+     }
 
       return new Response(JSON.stringify(data), {
         status: anthropicRes.status,
