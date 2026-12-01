@@ -1,269 +1,287 @@
 // ═══════════════════════════════════════════════════════════════
-// K SPIDER AI TOOL — RAZORPAY PAYMENT INTEGRATION
-// File: payment.js  |  Version: 1.0 Production
+// K SPIDER AI TOOL — RAZORPAY ONLINE PAYMENT (browser side)
+// File: payment.js  |  Version: 2.0 (secure, server-verified)
 // ═══════════════════════════════════════════════════════════════
-// Requires: firebase-config.js loaded first
-// Razorpay script added dynamically
+// HOW IT WORKS
+//   1. Browser asks our Cloud Function to create an order
+//      (the PRICE is decided on the server, never here)
+//   2. Razorpay payment window opens
+//   3. After payment, browser sends the 3 Razorpay values to our
+//      Cloud Function which checks the signature and ONLY THEN
+//      activates the plan.
+// This file never sees the Razorpay secret key — it cannot.
+//
+// Requires: Firebase Auth login (firebase-config.js loaded first)
+// ═══════════════════════════════════════════════════════════════
 
-(function() {
+(function () {
 
-  // ── Load Razorpay SDK dynamically ──
-  function loadRazorpay(callback) {
+  var API_BASE = 'https://asia-south1-kspideraimain.cloudfunctions.net';
+  var busy = false;
+
+  // ── Load Razorpay checkout script on demand ──
+  function loadRazorpay(callback, onError) {
     if (window.Razorpay) { callback(); return; }
     var s = document.createElement('script');
     s.src = 'https://checkout.razorpay.com/v1/checkout.js';
     s.onload = callback;
-    s.onerror = function() { console.error('[KSpider] Razorpay SDK failed to load'); };
+    s.onerror = function () { if (onError) onError(); };
     document.head.appendChild(s);
   }
 
-  // ── Plan config ──
-  var PLANS = {
-    premium_monthly:   { name: 'K Spider Premium',   amount: 49900,   currency: 'INR', planType: 'premium',   duration: 'monthly',  desc: 'All premium tools unlocked' },
-    premium_yearly:    { name: 'K Spider Premium',   amount: 299900,  currency: 'INR', planType: 'premium',   duration: 'yearly',   desc: 'All premium tools — billed yearly' },
-    franchise_monthly: { name: 'K Spider Franchise', amount: 199900,  currency: 'INR', planType: 'franchise', duration: 'monthly',  desc: 'Full franchise access + all tools' },
-    franchise_yearly:  { name: 'K Spider Franchise', amount: 999900,  currency: 'INR', planType: 'franchise', duration: 'yearly',   desc: 'Full franchise access — billed yearly' }
-  };
+  // ── Wait for the logged-in Firebase user (max ~5s) ──
+  function getFirebaseUser() {
+    return new Promise(function (resolve) {
+      try {
+        if (typeof firebase === 'undefined' || typeof firebase.auth !== 'function') { resolve(null); return; }
+        var cur = firebase.auth().currentUser;
+        if (cur) { resolve(cur); return; }
+        var done = false;
+        var unsub = firebase.auth().onAuthStateChanged(function (u) {
+          if (done) return;
+          done = true; try { unsub(); } catch (e) {}
+          resolve(u || null);
+        });
+        setTimeout(function () { if (!done) { done = true; try { unsub(); } catch (e) {} resolve(null); } }, 5000);
+      } catch (e) { resolve(null); }
+    });
+  }
 
-  // ═══════════════════════════
-  // MAIN: Initiate Payment
-  // ═══════════════════════════
-  window.KS_initPayment = function(planKey, isYearly) {
-    if (!planKey) return;
+  function callApi(name, token, body) {
+    return fetch(API_BASE + '/' + name, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, body: j }; });
+    });
+  }
 
-    // Auto-select yearly/monthly
-    var key = isYearly ? planKey + '_yearly' : planKey + '_monthly';
-    var plan = PLANS[key];
-    if (!plan) { alert('Invalid plan selected.'); return; }
+  function notify(msg, type) {
+    if (typeof window.toast === 'function') { window.toast(msg, type || 'error', 6000); }
+    else { alert(msg); }
+  }
 
-    // Check auth
-    var waitForKS = setInterval(function() {
-      if (typeof window.KS === 'undefined') return;
-      clearInterval(waitForKS);
+  // ═══════════════════════════════════════════
+  // MAIN: start an online payment
+  //   opts for a site-wide plan:
+  //     { kind:'site', plan:'premium'|'franchise', billing:'yearly'|'monthly', name, mobile }
+  //   opts for a single tool:
+  //     { kind:'tool', toolId, toolName, durKey:'1m'|'3m'|'6m'|'1y', name, mobile }
+  //   Returns a Promise (resolves when the flow ends; never rejects)
+  // ═══════════════════════════════════════════
+  window.KS_razorpayPay = function (opts) {
+    opts = opts || {};
+    if (busy) return Promise.resolve();
+    busy = true;
+    function finish() { busy = false; }
 
-      var user = KS.auth.currentUser;
-      if (!user) {
-        window.location.href = 'auth.html?redirect=' + encodeURIComponent(window.location.href);
+    return getFirebaseUser().then(function (fbUser) {
+      if (!fbUser) {
+        finish();
+        notify('Online payment ke liye pehle Google se login karein, phir dobara try karein.', 'warn');
         return;
       }
+      return fbUser.getIdToken().then(function (token) {
 
-      // Fetch user data
-      KS.db.collection('users').doc(user.uid).get()
-        .then(function(doc) {
-          var userData = doc.exists ? doc.data() : {};
+        return callApi('createRazorpayOrder', token, {
+          kind: opts.kind === 'tool' ? 'tool' : 'site',
+          plan: opts.plan, billing: opts.billing,
+          toolId: opts.toolId, toolName: opts.toolName, durKey: opts.durKey,
+          name: opts.name || fbUser.displayName || '', mobile: opts.mobile || ''
+        }).then(function (res) {
+          var d = res.body || {};
+          if (!res.status || res.status >= 400 || !d.ok) {
+            finish();
+            notify(d.error || 'Order create nahi ho paya. Thodi der baad try karein.', 'error');
+            return;
+          }
 
-          loadRazorpay(function() {
-            openRazorpay(plan, key, user, userData);
+          loadRazorpay(function () {
+            openCheckout(d, opts, fbUser, token, finish);
+          }, function () {
+            finish();
+            notify('Payment window load nahi hui. Internet check karke dobara try karein.', 'error');
           });
-        })
-        .catch(function(err) {
-          console.error('[KSpider Payment] Error:', err);
-          KS_showPaymentError('Could not load user data. Try again.');
         });
-    }, 100);
+      });
+    }).catch(function (e) {
+      finish();
+      console.error('[KSpider Payment]', e);
+      notify('Network problem. Dobara try karein.', 'error');
+    });
   };
 
-  // ═══════════════════════════
-  // Open Razorpay Checkout
-  // ═══════════════════════════
-  function openRazorpay(plan, planKey, user, userData) {
+  // ═══════════════════════════════════════════
+  // Razorpay window
+  // ═══════════════════════════════════════════
+  function openCheckout(order, opts, fbUser, token, finish) {
+    var settled = false;
+
     var options = {
-      key:         window.KS.RAZORPAY_KEY,
-      amount:      plan.amount,
-      currency:    plan.currency,
-      name:        'K Spider for Kreation',
-      description: plan.desc,
-      image:       'https://www.kspiderai.in/assets/logo.png',
+      key: order.key_id,
+      amount: order.amount,
+      currency: order.currency,
+      order_id: order.order_id,
+      name: 'K Spider AI Tool',
+      description: order.description || 'K Spider AI plan',
       prefill: {
-        name:    userData.name  || user.displayName || '',
-        email:   userData.email || user.email || '',
-        contact: userData.phone || ''
+        name: opts.name || fbUser.displayName || '',
+        email: fbUser.email || '',
+        contact: opts.mobile || ''
       },
-      notes: {
-        userID:   user.uid,
-        planType: plan.planType,
-        duration: plan.duration,
-        planKey:  planKey
-      },
-      theme: {
-        color: '#b8792a'
-      },
+      notes: { receipt: order.receipt },
+      theme: { color: '#b8792a' },
       modal: {
-        ondismiss: function() {
-          KS_showPaymentModal('cancelled');
+        ondismiss: function () {
+          if (settled) return;
+          finish();
+          showPaymentModal('cancelled');
         }
       },
-      handler: function(response) {
-        // Payment SUCCESS
-        handlePaymentSuccess(response, plan, planKey, user);
+      handler: function (response) {
+        settled = true;
+        verifyPayment(response, token, fbUser, order, finish);
       }
     };
 
     try {
-      var rzp = new Razorpay(options);
-      rzp.on('payment.failed', function(response) {
-        handlePaymentFailed(response, plan, user);
+      var rzp = new window.Razorpay(options);
+      rzp.on('payment.failed', function (response) {
+        if (settled) return;
+        settled = true;
+        finish();
+        var reason = response && response.error && response.error.description ? response.error.description : '';
+        showPaymentModal('failed', { detail: reason });
       });
       rzp.open();
-    } catch(e) {
-      console.error('[KSpider Payment] Razorpay error:', e);
-      KS_showPaymentError('Payment gateway error. Try again later.');
+    } catch (e) {
+      finish();
+      console.error('[KSpider Payment] Razorpay open error:', e);
+      notify('Payment gateway error. Thodi der baad try karein.', 'error');
     }
   }
 
-  // ═══════════════════════════
-  // Handle Success
-  // ═══════════════════════════
-  function handlePaymentSuccess(response, plan, planKey, user) {
-    var paymentData = {
-      userID:    user.uid,
-      paymentID: response.razorpay_payment_id,
-      orderID:   response.razorpay_order_id    || '',
-      signature: response.razorpay_signature   || '',
-      planType:  plan.planType,
-      planKey:   planKey,
-      amount:    plan.amount / 100,
-      currency:  plan.currency,
-      status:    'success',
-      timestamp: firebase.firestore.FieldValue.serverTimestamp(),
-      createdAt: new Date().toISOString()
-    };
+  // ═══════════════════════════════════════════
+  // Send the 3 values to the server for signature check
+  // ═══════════════════════════════════════════
+  function verifyPayment(response, token, fbUser, order, finish) {
+    showPaymentModal('verifying');
 
-    // Save payment to Firestore
-    KS.db.collection('payments').add(paymentData)
-      .then(function(docRef) {
-        // Upgrade user plan
-        return KS.db.collection('users').doc(user.uid).update({
-          planType:      plan.planType,
-          paymentStatus: 'paid',
-          lastPaymentID: response.razorpay_payment_id,
-          planKey:       planKey,
-          planActivatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
-      })
-      .then(function() {
-        KS_showPaymentModal('success', plan);
-      })
-      .catch(function(err) {
-        console.error('[KSpider Payment] Firestore save error:', err);
-        // Payment succeeded but save failed — log for manual review
-        KS_showPaymentModal('success_save_error', plan);
+    // Token may be old if user spent long on the payment screen — get a fresh one
+    fbUser.getIdToken(true).catch(function () { return token; }).then(function (freshToken) {
+      return callApi('verifyRazorpayPayment', freshToken, {
+        razorpay_payment_id: response.razorpay_payment_id,
+        razorpay_order_id: response.razorpay_order_id,
+        razorpay_signature: response.razorpay_signature
       });
-  }
-
-  // ═══════════════════════════
-  // Handle Failure
-  // ═══════════════════════════
-  function handlePaymentFailed(response, plan, user) {
-    var failData = {
-      userID:       user.uid,
-      paymentID:    response.error.metadata && response.error.metadata.payment_id || 'unknown',
-      planType:     plan.planType,
-      amount:       plan.amount / 100,
-      currency:     plan.currency,
-      status:       'failed',
-      errorCode:    response.error.code,
-      errorDesc:    response.error.description,
-      timestamp:    firebase.firestore.FieldValue.serverTimestamp()
-    };
-
-    KS.db.collection('payments').add(failData).catch(function() {});
-    KS_showPaymentModal('failed');
-  }
-
-  // ═══════════════════════════
-  // Payment Modal UI
-  // ═══════════════════════════
-  window.KS_showPaymentModal = function(state, plan) {
-    var existing = document.getElementById('ks-pay-modal');
-    if (existing) existing.remove();
-
-    var messages = {
-      success: {
-        icon: '🎉',
-        title: 'Payment Successful!',
-        msg: 'Your ' + (plan ? plan.name : '') + ' plan is now active. Enjoy all premium tools!',
-        btnText: '🚀 Start Using Tools',
-        btnClass: 'success',
-        action: function() { window.location.reload(); }
-      },
-      failed: {
-        icon: '❌',
-        title: 'Payment Failed',
-        msg: 'Your payment could not be processed. No money was deducted. Please try again.',
-        btnText: 'Try Again',
-        btnClass: 'error',
-        action: function() { closePayModal(); }
-      },
-      cancelled: {
-        icon: '🚫',
-        title: 'Payment Cancelled',
-        msg: 'You cancelled the payment. No charges were made.',
-        btnText: 'Close',
-        btnClass: 'neutral',
-        action: function() { closePayModal(); }
-      },
-      success_save_error: {
-        icon: '⚠️',
-        title: 'Payment Received',
-        msg: 'Payment was successful! There was a sync issue. Contact support with your payment ID if plan is not activated.',
-        btnText: 'Contact Support',
-        btnClass: 'warning',
-        action: function() { window.location.href = 'mailto:kspider221206@gmail.com'; }
+    }).then(function (res) {
+      finish();
+      var d = res.body || {};
+      if (res.status === 200 && d.ok) {
+        showPaymentModal('success', { paymentId: response.razorpay_payment_id, receipt: order.receipt });
+      } else {
+        showPaymentModal('verify_failed', { detail: d.error || '', paymentId: response.razorpay_payment_id });
       }
-    };
+    }).catch(function (e) {
+      finish();
+      console.error('[KSpider Payment] verify error:', e);
+      showPaymentModal('verify_failed', { detail: 'Network problem', paymentId: response.razorpay_payment_id });
+    });
+  }
 
-    var m = messages[state] || messages.failed;
-    var styles = {
-      success: 'background:rgba(5,150,105,.1);color:#059669;border:1px solid rgba(5,150,105,.2);',
-      error:   'background:rgba(220,38,38,.1);color:#dc2626;border:1px solid rgba(220,38,38,.2);',
-      neutral: 'background:rgba(0,0,0,.05);color:#4a4639;border:1px solid rgba(0,0,0,.1);',
-      warning: 'background:rgba(245,158,11,.1);color:#d97706;border:1px solid rgba(245,158,11,.2);'
-    };
-
-    var modal = document.createElement('div');
-    modal.id = 'ks-pay-modal';
-    modal.style.cssText = 'position:fixed;inset:0;z-index:1000000;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;font-family:DM Sans,-apple-system,sans-serif;';
-    modal.innerHTML = `
-      <div style="background:#fff;border-radius:20px;padding:40px 32px;max-width:400px;width:90%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.2);">
-        <div style="font-size:3.5rem;margin-bottom:12px;">${m.icon}</div>
-        <div style="font-size:1.3rem;font-weight:700;color:#1a1814;margin-bottom:8px;">${m.title}</div>
-        <div style="padding:12px 16px;border-radius:10px;font-size:.85rem;margin-bottom:20px;${styles[m.btnClass]}">${m.msg}</div>
-        <button onclick="document.getElementById('ks-pay-modal-btn').click()" id="ks-pay-modal-btn-x"
-          style="width:100%;padding:14px;background:linear-gradient(135deg,#b8792a,#d4922e);color:#fff;border:none;border-radius:12px;font-size:1rem;font-weight:700;cursor:pointer;font-family:inherit;">
-          ${m.btnText}
-        </button>
-        <button id="ks-pay-modal-btn" style="display:none;" onclick="(${m.action.toString()})()"></button>
-      </div>`;
-
-    document.body.appendChild(modal);
-    document.getElementById('ks-pay-modal-btn-x').onclick = m.action;
-  };
-
+  // ═══════════════════════════════════════════
+  // Result popup (built with textContent — no HTML injection possible)
+  // ═══════════════════════════════════════════
   function closePayModal() {
     var m = document.getElementById('ks-pay-modal');
     if (m) m.remove();
   }
 
-  window.KS_showPaymentError = function(msg) {
-    KS_showPaymentModal('failed');
-    console.error('[KSpider Payment]', msg);
-  };
+  function showPaymentModal(state, extra) {
+    extra = extra || {};
+    closePayModal();
 
-  // ═══════════════════════════
-  // OPEN PRICING MODAL (called from upgrade prompts)
-  // ═══════════════════════════
-  window.openPricingModal = function(plan) {
-    // Scroll to pricing section if on homepage
-    var pricingSection = document.getElementById('pricing') || document.querySelector('[data-section="pricing"]');
-    if (pricingSection) {
-      pricingSection.scrollIntoView({ behavior: 'smooth' });
-    } else {
-      // Redirect to home with pricing anchor
-      window.location.href = 'index.html#pricing';
+    var cfg = {
+      verifying: { icon: '⏳', title: 'Payment verify ho raha hai…', msg: 'Kripya wait karein. Is page ko band na karein.', btn: null, tone: 'neutral' },
+      success: {
+        icon: '🎉', title: 'Payment Successful!',
+        msg: 'Aapka plan activate ho gaya hai. Ab premium tools use kar sakte hain.' +
+             (extra.paymentId ? '\nPayment ID: ' + extra.paymentId : ''),
+        btn: '🚀 Start Using Tools', tone: 'success',
+        action: function () { window.location.reload(); }
+      },
+      failed: {
+        icon: '❌', title: 'Payment Failed',
+        msg: 'Payment complete nahi hui. Agar paisa kat gaya ho to 5–7 din mein wapas aa jayega.' + (extra.detail ? '\n(' + extra.detail + ')' : ''),
+        btn: 'Try Again', tone: 'error', action: closePayModal
+      },
+      cancelled: {
+        icon: '🚫', title: 'Payment Cancelled',
+        msg: 'Aapne payment cancel kar diya. Koi paisa nahi kata.',
+        btn: 'Close', tone: 'neutral', action: closePayModal
+      },
+      verify_failed: {
+        icon: '⚠️', title: 'Verification Pending',
+        msg: 'Payment verify nahi ho paya. Agar paisa kat gaya hai to chinta na karein — plan thodi der mein apne aap activate ho jayega. Na ho to support ko Payment ID bhejein.' +
+             (extra.paymentId ? '\nPayment ID: ' + extra.paymentId : '') + (extra.detail ? '\n(' + extra.detail + ')' : ''),
+        btn: 'Contact Support', tone: 'warning',
+        action: function () { window.location.href = 'mailto:kspider221206@gmail.com?subject=' + encodeURIComponent('Payment issue ' + (extra.paymentId || '')); }
+      }
+    };
+    var c = cfg[state] || cfg.failed;
+
+    var tones = {
+      success: 'background:rgba(5,150,105,.1);color:#059669;border:1px solid rgba(5,150,105,.2);',
+      error: 'background:rgba(220,38,38,.1);color:#dc2626;border:1px solid rgba(220,38,38,.2);',
+      neutral: 'background:rgba(0,0,0,.05);color:#4a4639;border:1px solid rgba(0,0,0,.1);',
+      warning: 'background:rgba(245,158,11,.1);color:#b45309;border:1px solid rgba(245,158,11,.25);'
+    };
+
+    var wrap = document.createElement('div');
+    wrap.id = 'ks-pay-modal';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:1000000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-family:DM Sans,-apple-system,sans-serif;';
+
+    var card = document.createElement('div');
+    card.style.cssText = 'background:#fff;border-radius:20px;padding:36px 28px;max-width:400px;width:90%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.25);';
+
+    var ic = document.createElement('div'); ic.style.cssText = 'font-size:3.2rem;margin-bottom:10px;'; ic.textContent = c.icon;
+    var tt = document.createElement('div'); tt.style.cssText = 'font-size:1.25rem;font-weight:700;color:#1a1814;margin-bottom:10px;'; tt.textContent = c.title;
+    var mm = document.createElement('div'); mm.style.cssText = 'padding:12px 14px;border-radius:10px;font-size:.84rem;line-height:1.5;margin-bottom:18px;white-space:pre-line;word-break:break-word;' + tones[c.tone]; mm.textContent = c.msg;
+    card.appendChild(ic); card.appendChild(tt); card.appendChild(mm);
+
+    if (c.btn) {
+      var b = document.createElement('button');
+      b.style.cssText = 'width:100%;padding:14px;background:linear-gradient(135deg,#b8792a,#d4922e);color:#fff;border:none;border-radius:12px;font-size:1rem;font-weight:700;cursor:pointer;font-family:inherit;';
+      b.textContent = c.btn;
+      b.onclick = c.action;
+      card.appendChild(b);
     }
+    wrap.appendChild(card);
+    document.body.appendChild(wrap);
+  }
+  window.KS_showPaymentModal = showPaymentModal;
+
+  window.KS_showPaymentError = function (msg) {
+    showPaymentModal('failed', { detail: msg });
   };
 
-  console.log('[KSpider] Payment module loaded ✓');
+  // ── Backward compatible helper (older pages called KS_initPayment) ──
+  window.KS_initPayment = function (planKey, isYearly) {
+    return window.KS_razorpayPay({
+      kind: 'site',
+      plan: planKey === 'franchise' ? 'franchise' : 'premium',
+      billing: isYearly ? 'yearly' : 'monthly'
+    });
+  };
+
+  // ── Upgrade prompts: scroll to pricing section ──
+  window.openPricingModal = function () {
+    var pricingSection = document.getElementById('pricing') || document.querySelector('[data-section="pricing"]');
+    if (pricingSection) pricingSection.scrollIntoView({ behavior: 'smooth' });
+    else window.location.href = 'index.html#pricing';
+  };
+
+  console.log('[KSpider] Payment module v2 loaded ✓');
 
 })();
