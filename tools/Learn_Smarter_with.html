@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- AI fix 2026-11-30: Groq→gpt-oss, Gemini→3.x, Claude→5.x model lists + key rotation + reasons in toasts -->
 <!-- K Spider Learn Smarter · DSA theme + Sheet loader v2 + GPSC MO · 2026-11-25 -->
 <html lang="en">
 <head>
@@ -2712,13 +2713,23 @@ async function loadCentralKeys(){
   if(KS_CENTRAL_KEYS)return KS_CENTRAL_KEYS;
   if(KS_CENTRAL_KEYS_PROMISE)return KS_CENTRAL_KEYS_PROMISE;
   KS_CENTRAL_KEYS_PROMISE=new Promise(function(resolve){
-    loadKsFirebase(function(){
-      if(!ksDb){KS_CENTRAL_KEYS={};resolve(KS_CENTRAL_KEYS);return;}
-      ksDb.collection('admin').doc('api_keys').get().then(function(snap){
-        KS_CENTRAL_KEYS=snap.exists?(snap.data()||{}):{};
-        resolve(KS_CENTRAL_KEYS);
-      }).catch(function(){KS_CENTRAL_KEYS={};resolve(KS_CENTRAL_KEYS);});
-    });
+    var done=false, tm=null;
+    function fin(v,err){
+      if(done)return; done=true; clearTimeout(tm);
+      var v2=v||{};
+      if(err){ window.KS_CENTRAL_ERR=err; setTimeout(function(){KS_CENTRAL_KEYS_PROMISE=null;},0); } // failed → allow retry next time
+      else { window.KS_CENTRAL_ERR=null; KS_CENTRAL_KEYS=v2; }
+      resolve(v2);
+    }
+    tm=setTimeout(function(){fin({},'firebase load timeout');},9000);
+    try{
+      loadKsFirebase(function(){
+        if(!ksDb){fin({},'firestore unavailable');return;}
+        ksDb.collection('admin').doc('api_keys').get().then(function(snap){
+          fin(snap.exists?(snap.data()||{}):{}, snap.exists?null:'admin/api_keys document missing');
+        }).catch(function(e){ fin({},'firestore '+((e&&e.code)||(e&&e.message)||'error')); });
+      });
+    }catch(e){ fin({},'firebase: '+e.message); }
   });
   return KS_CENTRAL_KEYS_PROMISE;
 }
@@ -2742,71 +2753,128 @@ async function getKey(provider){
   return '';
 }
 
-async function callGroq(prompt){
-  var key=await getKey('groq'); if(!key)throw new Error('groq:no-key');
-  var r=await fetch('https://api.groq.com/openai/v1/chat/completions',{
-    method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
-    body:JSON.stringify({model:'llama-3.3-70b-versatile',messages:[{role:'user',content:prompt}],max_tokens:4000})
-  });
-  if(!r.ok)throw new Error('groq:'+r.status);
-  var d=await r.json();
-  return (d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content)||'';
+// Model lists (checked Nov 2026): Groq llama-3.3-70b-versatile shut down 16-Aug-2026, Gemini 2.0 Flash shut down 1-Jun-2026.
+// If a model is retired later, override WITHOUT editing code: Firestore admin/api_keys → field "models": {"groq":["new-model"],...}
+// or in browser console: ksSetAIModels({groq:['new-model']})
+var KS_AI_MODELS={
+  groq:  ['openai/gpt-oss-120b','openai/gpt-oss-20b'],
+  gemini:['gemini-3.6-flash','gemini-3.5-flash','gemini-2.5-flash','gemini-flash-latest'],
+  claude:['claude-haiku-5-5','claude-haiku-4-5-20251001'],
+  openai:['gpt-5-mini','gpt-4o-mini']
+};
+KS_AI_MODELS.gai=KS_AI_MODELS.gemini;
+var KS_AI_DIAG={};
+function ksModelsFor(p){
+  try{ var u=JSON.parse(localStorage.getItem('ks_ai_models')||'{}'); if(u[p]&&u[p].length)return u[p]; }catch(e){}
+  try{ var c=KS_CENTRAL_KEYS&&KS_CENTRAL_KEYS.models; if(c&&c[p]&&c[p].length)return c[p]; }catch(e){}
+  return KS_AI_MODELS[p]||[];
 }
-async function callGemini(prompt){
-  var key=await getKey('gemini'); if(!key)throw new Error('gemini:no-key');
-  var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key='+key,{
-    method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})
-  });
-  if(!r.ok)throw new Error('gemini:'+r.status);
-  var d=await r.json();
-  return (d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts&&d.candidates[0].content.parts[0].text)||'';
+window.ksSetAIModels=function(o){ try{ localStorage.setItem('ks_ai_models',JSON.stringify(o||{})); }catch(e){} return ksModelsFor('groq'); };
+window.ksAIDiag=function(){ try{ console.table(KS_AI_DIAG); }catch(e){} return {providers:KS_AI_DIAG,keysError:window.KS_CENTRAL_ERR||null}; };
+
+async function ksHttpErr(r,p){
+  var b=''; try{ b=(await r.text()).replace(/\s+/g,' ').slice(0,140); }catch(e){}
+  var e=new Error(p+':'+r.status+(b?' '+b:'')); e.status=r.status; return e;
 }
-async function callClaude(prompt){
-  var key=await getKey('claude'); if(!key)throw new Error('claude:no-key');
-  var r=await fetch('https://api.anthropic.com/v1/messages',{
-    method:'POST',
-    headers:{'Content-Type':'application/json','anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true','x-api-key':key},
-    body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:4000,messages:[{role:'user',content:prompt}]})
-  });
-  if(!r.ok)throw new Error('claude:'+r.status);
-  var d=await r.json();
-  return (d.content||[]).map(function(c){return c.text||'';}).join('');
+async function ksKeyList(p){
+  var out=[];
+  if(ksApiMode()==='personal'){ var uk=ksUserKeys(); if(uk[p])out.push(uk[p]); }
+  var c=await loadCentralKeys(); var arr=c[p];
+  if(Array.isArray(arr))arr.forEach(function(k){ if(k&&k.key&&k.active!==false&&out.indexOf(k.key)<0)out.push(k.key); });
+  var uk2=ksUserKeys(); if(uk2[p]&&out.indexOf(uk2[p])<0)out.push(uk2[p]);
+  return out;
 }
-async function callGAI(prompt){
-  // Google AI Studio key — same Gemini endpoint, separate key bucket
-  var key=await getKey('gai'); if(!key)throw new Error('gai:no-key');
-  var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key='+key,{
-    method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})
-  });
-  if(!r.ok)throw new Error('gai:'+r.status);
-  var d=await r.json();
-  return (d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts&&d.candidates[0].content.parts[0].text)||'';
+// model not found / bad request → try next model; auth/quota (401/403/429) → try next key
+async function ksProviderCall(p,fn){
+  var keys=await ksKeyList(p);
+  if(!keys.length)throw new Error(p+':no-key'+(window.KS_CENTRAL_ERR?' ('+window.KS_CENTRAL_ERR+')':''));
+  var last=null;
+  for(var k=0;k<Math.min(keys.length,3);k++){
+    var models=ksModelsFor(p);
+    for(var m=0;m<models.length;m++){
+      try{
+        var out=await fn(keys[k],models[m]);
+        if(out&&String(out).trim()){ KS_AI_DIAG[p]={ok:true,model:models[m]}; return out; }
+        last=new Error(p+':empty response ('+models[m]+')');
+      }catch(e){ last=e; if(e.status===400||e.status===404||e.status===410)continue; break; }
+    }
+    if(!(last&&(last.status===401||last.status===403||last.status===429)))break;
+  }
+  throw last||new Error(p+':failed');
 }
-async function callOpenAI(prompt){
-  var key=await getKey('openai'); if(!key)throw new Error('openai:no-key');
-  var r=await fetch('https://api.openai.com/v1/chat/completions',{
-    method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
-    body:JSON.stringify({model:'gpt-4o-mini',messages:[{role:'user',content:prompt}],max_tokens:4000})
+function callGroq(prompt){
+  return ksProviderCall('groq',async function(key,model){
+    var body={model:model,messages:[{role:'user',content:prompt}],max_tokens:6000,temperature:0.7};
+    if(/gpt-oss/.test(model))body.reasoning_effort='low';
+    var r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify(body)});
+    if(!r.ok)throw await ksHttpErr(r,'groq');
+    var d=await r.json();
+    return (d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content)||'';
   });
-  if(!r.ok)throw new Error('openai:'+r.status);
-  var d=await r.json();
-  return (d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content)||'';
+}
+function ksGeminiCall(p,prompt){
+  return ksProviderCall(p,async function(key,model){
+    var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent?key='+key,{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:8000,temperature:0.7}})
+    });
+    if(!r.ok)throw await ksHttpErr(r,p);
+    var d=await r.json();
+    var parts=(d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts)||[];
+    return parts.map(function(x){return x.text||'';}).join('');
+  });
+}
+function callGemini(prompt){return ksGeminiCall('gemini',prompt);}
+function callGAI(prompt){return ksGeminiCall('gai',prompt);}   // Google AI Studio key — separate key bucket
+function callClaude(prompt){
+  return ksProviderCall('claude',async function(key,model){
+    var r=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true','x-api-key':key},
+      body:JSON.stringify({model:model,max_tokens:6000,messages:[{role:'user',content:prompt}]})
+    });
+    if(!r.ok)throw await ksHttpErr(r,'claude');
+    var d=await r.json();
+    return (d.content||[]).map(function(c){return c.text||'';}).join('');
+  });
+}
+function callOpenAI(prompt){
+  return ksProviderCall('openai',async function(key,model){
+    var r=await fetch('https://api.openai.com/v1/chat/completions',{
+      method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
+      body:JSON.stringify({model:model,messages:[{role:'user',content:prompt}],max_completion_tokens:6000})
+    });
+    if(!r.ok)throw await ksHttpErr(r,'openai');
+    var d=await r.json();
+    return (d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content)||'';
+  });
 }
 const KS_AI_CALLERS={groq:callGroq,gemini:callGemini,claude:callClaude,gai:callGAI,openai:callOpenAI};
 
-// Try each provider in order (Groq → Gemini → Claude → GAI → OpenAI)
+// Try each provider in order (Groq → Gemini → Claude → GAI → OpenAI); keeps every provider's reason
 async function callAICascade(prompt){
-  var lastErr=null;
+  var errs=[];
   for(var i=0;i<KS_AI_PROV_ORDER.length;i++){
     var prov=KS_AI_PROV_ORDER[i];
     try{
       var text=await KS_AI_CALLERS[prov](prompt);
-      if(text&&text.trim()){console.log('[KSpider] AI question generation via:',prov);return text;}
-    }catch(e){lastErr=e;console.warn('[KSpider] AI provider failed:',prov,'-',e.message);}
+      if(text&&text.trim()){console.log('[KSpider] AI question generation via:',prov,KS_AI_DIAG[prov]&&KS_AI_DIAG[prov].model);return text;}
+    }catch(e){
+      errs.push(e.message); KS_AI_DIAG[prov]={ok:false,reason:e.message};
+      console.warn('[KSpider] AI provider failed:',prov,'-',e.message);
+    }
   }
-  throw lastErr||new Error('All AI providers failed — add an API key in AI Settings');
+  var err=new Error('All AI providers failed — '+errs.join(' | ')); err.ksReasons=errs; throw err;
+}
+// Short human reason for toasts
+function ksAIWhy(){
+  var e=String(window.KS_LAST_AI_ERROR||'');
+  if(!e)return 'unknown';
+  if(/no-key/.test(e)&&!/:\s*(4\d\d|5\d\d)/.test(e))return 'API key nahi mili'+(window.KS_CENTRAL_ERR?' – '+window.KS_CENTRAL_ERR:' – admin panel me active key add karo');
+  if(/:\s*(401|403)/.test(e))return 'API key invalid/expired';
+  if(/:\s*429/.test(e))return 'API key ki limit khatam';
+  if(/:\s*(404|410)/.test(e))return 'AI model band ho gaya';
+  return e.replace(/^All AI providers failed — /,'').slice(0,90);
 }
 
 // ── AI Settings Modal (Default centralized keys vs Personal keys) ──
@@ -2915,6 +2983,7 @@ async function getQs(topics, count, years){
     }
   } catch(e){ console.warn('AI gen error:', e); }
   hideAILoader();
+  if(window.KS_LAST_AI_ERROR) ksWarnOnce('ai','⚠️ AI questions unavailable ('+ksAIWhy()+') — sheet/built-in questions use ho rahe hain.');
   if(baseQs.length===0){ toast('No questions available. Check internet or add questions.','e'); return []; }
   // Practice MCQ — sequential order (as in sheet), no shuffle
   return baseQs.slice(0,Math.min(count,baseQs.length));
@@ -2948,7 +3017,7 @@ async function generateMoreAIQuestions(){
         toast('All AI questions already loaded. Try a different topic!','s');
       }
     } else {
-      toast('AI generation unavailable. Using local questions.','s');
+      toast('AI generation unavailable ('+ksAIWhy()+'). Using local questions.','s');
     }
   } catch(e){
     hideAILoader();
@@ -4782,32 +4851,51 @@ function renderWeakAreas() {
     });
   };
 
-  window._ksCallGroq=async function(k,s,m,t){
-    var msgs=[];if(s)msgs.push({role:'system',content:s});msgs.push(...m);
-    var r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',
-      headers:{'Content-Type':'application/json','Authorization':'Bearer '+k},
-      body:JSON.stringify({model:'llama-3.3-70b-versatile',max_tokens:t||1024,messages:msgs,temperature:0.7})});
-    var d=await r.json();if(d.error)throw new Error(d.error.message);
-    return d.choices?.[0]?.message?.content||'';
+  window._ksModels=function(p){
+    try{ if(window.ksModelsFor){ var m=window.ksModelsFor(p); if(m&&m.length)return m; } }catch(e){}
+    return ({groq:['openai/gpt-oss-120b','openai/gpt-oss-20b'],gemini:['gemini-3.6-flash','gemini-2.5-flash','gemini-flash-latest'],claude:['claude-sonnet-5-5','claude-haiku-5-5']})[p]||[];
   };
-  window._ksCallGemini=async function(k,s,m,t){
-    var gc=m.map(function(x){return{role:x.role==='assistant'?'model':'user',parts:[{text:x.content}]};});
-    var b={contents:gc,generationConfig:{maxOutputTokens:t||1024,temperature:0.7}};
-    if(s)b.systemInstruction={parts:[{text:s}]};
-    var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent?key='+k,
-      {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
-    var d=await r.json();if(d.error)throw new Error(d.error.message);
-    return d.candidates?.[0]?.content?.parts?.[0]?.text||'';
+  async function _ksTry(p,fn){
+    var ms=window._ksModels(p),last=null;
+    for(var i=0;i<ms.length;i++){
+      try{ var out=await fn(ms[i]); if(out)return out; }
+      catch(e){ last=e; if(!(e&&(e.ksGone)))break; }
+    }
+    throw last||new Error(p+' failed');
+  }
+  function _ksChk(r,d){ if(!r.ok||d.error){ var e=new Error((d.error&&(d.error.message||d.error))||('HTTP '+r.status)); e.ksGone=(r.status===400||r.status===404||r.status===410); throw e; } }
+  window._ksCallGroq=function(k,s,m,t){
+    return _ksTry('groq',async function(model){
+      var msgs=[];if(s)msgs.push({role:'system',content:s});msgs.push(...m);
+      var b={model:model,max_tokens:t||1024,messages:msgs,temperature:0.7}; if(/gpt-oss/.test(model))b.reasoning_effort='low';
+      var r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',
+        headers:{'Content-Type':'application/json','Authorization':'Bearer '+k},body:JSON.stringify(b)});
+      var d=await r.json();_ksChk(r,d);
+      return d.choices?.[0]?.message?.content||'';
+    });
   };
-  window._ksCallClaude=async function(k,s,m,t){
-    var b={model:'claude-sonnet-4-20250514',max_tokens:t||1024,messages:m};
-    if(s)b.system=s;
-    var r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',
-      headers:{'Content-Type':'application/json','x-api-key':k,
-        'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-      body:JSON.stringify(b)});
-    var d=await r.json();if(d.error)throw new Error(d.error.message);
-    return d.content?.[0]?.text||'';
+  window._ksCallGemini=function(k,s,m,t){
+    return _ksTry('gemini',async function(model){
+      var gc=m.map(function(x){return{role:x.role==='assistant'?'model':'user',parts:[{text:x.content}]};});
+      var b={contents:gc,generationConfig:{maxOutputTokens:Math.max(t||1024,2048),temperature:0.7}};
+      if(s)b.systemInstruction={parts:[{text:s}]};
+      var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent?key='+k,
+        {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+      var d=await r.json();_ksChk(r,d);
+      return (d.candidates?.[0]?.content?.parts||[]).map(function(x){return x.text||'';}).join('');
+    });
+  };
+  window._ksCallClaude=function(k,s,m,t){
+    return _ksTry('claude',async function(model){
+      var b={model:model,max_tokens:t||1024,messages:m};
+      if(s)b.system=s;
+      var r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',
+        headers:{'Content-Type':'application/json','x-api-key':k,
+          'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+        body:JSON.stringify(b)});
+      var d=await r.json();_ksChk(r,d);
+      return d.content?.[0]?.text||'';
+    });
   };
 
   window.ksAICall=async function(sys,msgs,maxT){
