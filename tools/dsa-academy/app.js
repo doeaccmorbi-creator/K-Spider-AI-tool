@@ -653,9 +653,10 @@ function handleAuth(e, role){
   return false;
 }
 
-function signInWithGoogle(role){
+function signInWithGoogle(role, hint){
   if(!window.FIREBASE_ENABLED){ toast('Connect Firebase to use Google Sign-In','⚠️'); return; }
   const provider = new firebase.auth.GoogleAuthProvider();
+  if(hint){ try{ provider.setCustomParameters({ login_hint: hint }); }catch(e){} }
   fbAuth.signInWithPopup(provider).then(result=>{
     const user = result.user;
     if(role==='admin' && !isAllowedAdminEmail(user.email)){
@@ -2954,37 +2955,44 @@ function tryKspiderSSO(){
     if(toolId !== 'dr-shreyansh-academy') return false;
     if(!exp || Date.now() > exp) return false; // token expired (3-min window)
 
-    fbAuth.signInAnonymously().then(cred=>{
-      const uid = cred.user.uid;
-      return fbDb.collection('users').doc(uid).get().then(doc=>{
-        if(doc.exists) return doc.data();
-        const profile = {
-          name: ksUser.name || 'Student', email: ksUser.email, role:'student',
-          plan:'free', bookmarks:[], viaKSpider:true,
-          createdAt: firebase.firestore.FieldValue.serverTimestamp()
-        };
-        return fbDb.collection('users').doc(uid).set(profile).then(()=>profile);
-      }).then(profile=>{
-        if(profile.banned){
-          fbAuth.signOut();
-          toast('This account has been suspended — contact your admin.', '🚫');
-          return null;
-        }
+    /* VERIFIED LOGIN (replaces the old anonymous sign-in): the 'ks_u' value in localStorage can be edited by anyone,
+       so it is only used to greet the student and pre-fill the Google account. The student is signed in with Google,
+       whose e-mail is verified, and the uid stays the same on every device (no more duplicate profiles). */
+    const _ksHint = ksUser.email, _ksName = (ksUser.name||'Student');
+    const _restore = (fu)=>{
+      if(!fu || fu.isAnonymous || DB.currentUser) return false;
+      fbDb.collection('users').doc(fu.uid).get().then(doc=>{
+        if(!doc.exists || DB.currentUser) return;
+        const profile = doc.data();
+        if(profile.role!=='student' || profile.banned) return;
         DB.currentUser = {
           role:'student', name:profile.name, email:profile.email,
-          uid, plan: profile.plan||'free', bookmarks: profile.bookmarks||[],
+          uid: fu.uid, plan: profile.plan||'free', bookmarks: profile.bookmarks||[],
           feeTotal: profile.feeTotal||0, feePaid: profile.feePaid||0,
           feeDueDate: profile.feeDueDate||null, feeHistory: profile.feeHistory||[],
           adminNote: profile.adminNote||null
         };
-        return loadStudentResults();
-      }).then(()=>{
-        if(!DB.currentUser) return;
-        go('student');
-        toast(`Welcome from K Spider, ${DB.currentUser.name.split(' ')[0]}! 👋`);
-      });
-    }).catch(err=>console.warn('[DSA] KSpider SSO failed', err));
-
+        return loadStudentResults().then(()=>{ go('student'); toast(`Welcome from K Spider, ${DB.currentUser.name.split(' ')[0]}! 👋`); });
+      }).catch(err=>console.warn('[DSA] session restore failed', err));
+      return true;
+    };
+    const _bar = ()=>{
+      if(DB.currentUser || document.getElementById('ksSsoBar')) return;
+      const d = document.createElement('div'); d.id = 'ksSsoBar';
+      d.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9998;max-width:92vw;background:var(--card,#16233a);color:var(--ink,#fff);border:1px solid var(--border,#2a3a55);border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;box-shadow:0 8px 30px rgba(0,0,0,.35);font-size:.9rem';
+      const t = document.createElement('div'); t.style.cssText = 'flex:1;min-width:190px';
+      t.textContent = 'Welcome from K Spider, ' + _ksName.split(' ')[0] + '! Continue with your Google account to open your dashboard.';
+      const b = document.createElement('button'); b.className = 'btn btn-gold btn-sm'; b.textContent = 'Continue with Google';
+      b.onclick = ()=>{ d.remove(); signInWithGoogle('student', _ksHint); };
+      const x = document.createElement('button'); x.className = 'btn btn-outline btn-sm'; x.textContent = '✕'; x.onclick = ()=>d.remove();
+      d.appendChild(t); d.appendChild(b); d.appendChild(x); document.body.appendChild(d);
+      const iv = setInterval(()=>{ if(DB.currentUser){ d.remove(); clearInterval(iv); } }, 1500);
+    };
+    let _done = false;
+    const _unsub = fbAuth.onAuthStateChanged(fu=>{
+      if(_done) return; _done = true; try{ _unsub(); }catch(e){}
+      if(fu && !fu.isAnonymous){ if(!_restore(fu)) _bar(); } else { _bar(); }
+    });
     return true; // SSO attempt started (async) — normal render still happens below
   }catch(e){ return false; }
 }
