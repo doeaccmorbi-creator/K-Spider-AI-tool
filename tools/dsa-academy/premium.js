@@ -23,9 +23,18 @@ function when(w){ var d=w&&w.toDate?w.toDate():null; return d?d.toLocaleDateStri
 PRM.sync=function(force){
   var u=me(); if(!u||u.role!=='student'||!live()||!u.uid) return;
   if(!force&&P.synced===u.uid) return; P.synced=u.uid;
-  fbDb.collection('users').doc(u.uid).get().then(function(d){
+  var mk=String(u.email||'').trim().toLowerCase();
+  var pOwn=fbDb.collection('users').doc(u.uid).get();
+  var pMail=mk?fbDb.collection('premiumByEmail').doc(mk).get().catch(function(){ return null; }):Promise.resolve(null);
+  Promise.all([pOwn,pMail]).then(function(r){
+    var d=r[0], m=r[1];
     if(!d.exists) return; var x=d.data(), exp=x.planExpiry&&x.planExpiry.toMillis?x.planExpiry.toMillis():0, plan=x.plan||'free', expired=false;
     if(plan==='premium'&&exp&&exp<Date.now()){ plan='free'; expired=true; }
+    /* Premium follows the e-mail: admin also saves it in premiumByEmail, so a second profile of the same person is Premium too */
+    if(m&&m.exists&&plan!=='premium'){
+      var y=m.data()||{}, me2=y.planExpiry&&y.planExpiry.toMillis?y.planExpiry.toMillis():0;
+      if(y.plan==='premium'&&(!me2||me2>Date.now())){ plan='premium'; exp=me2; expired=false; }
+    }
     var changed=u.plan!==plan||u.planExpiryMs!==exp||u.planExpired!==expired;
     u.plan=plan; u.planExpiryMs=exp; u.planExpired=expired;
     if(changed&&typeof render==='function') render();
