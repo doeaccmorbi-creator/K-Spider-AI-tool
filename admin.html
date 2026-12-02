@@ -12070,6 +12070,18 @@ function dsaLecDel(id) { if (!confirm('Delete this lecture for everyone?')) retu
    DSA Admin — Premium & payments (added). UPI-verified activation with expiry.
    ========================================================================= */
 function dsaPrMs(t) { return t && t.toMillis ? t.toMillis() : 0; }
+/* Premium follows the e-mail: record it in premiumByEmail/<e-mail> so any profile of that e-mail is Premium */
+function dsaPrMirror(email, plan, expMs) {
+  email = String(email || '').trim().toLowerCase(); if (!email || !window._dsaDb) return Promise.resolve();
+  var d = { email: email, plan: plan, upd: firebase.firestore.FieldValue.serverTimestamp() };
+  if (expMs) d.planExpiry = firebase.firestore.Timestamp.fromMillis(expMs);
+  return _dsaDb.collection('premiumByEmail').doc(email).set(d).catch(function(e) { try { toast('⚠ Premium e-mail index not saved: ' + e.message + ' (publish the latest DSA rules)'); } catch (x) {} });
+}
+function dsaPrBackfill(prem) {
+  if (window._dsaPrBackfilled || !prem || !prem.length) return; window._dsaPrBackfilled = true;
+  var by = {}; prem.forEach(function(s) { var em = String(s.email || '').toLowerCase(); if (!em) return; var e = dsaPrMs(s.planExpiry); if (!(em in by)) by[em] = e; else if (by[em] !== 0) by[em] = (e === 0) ? 0 : Math.max(by[em], e); });
+  Object.keys(by).forEach(function(em) { dsaPrMirror(em, 'premium', by[em]); });
+}
 function dsaPrExpTxt(t) { var ms = dsaPrMs(t); if (!ms) return '(no expiry)'; var d = Math.ceil((ms - Date.now()) / 864e5); return '· till ' + new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) + (d < 0 ? ' (expired)' : ' (' + d + 'd left)'); }
 function dsaPrNote(email, title, msg) { return _dsaDb.collection('notifications').add({ toEmail: email, title: title, msg: msg, kind: 'premium', by: 'Admin', when: firebase.firestore.FieldValue.serverTimestamp(), read: false }); }
 function dsaPrLoad() {
@@ -12096,6 +12108,7 @@ function dsaPrLoad() {
       return '<div style="padding:10px 12px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:230px"><b>' + dsaEsc(x.name || x.email) + '</b> <span style="color:var(--t3)">' + dsaEsc(x.email) + '</span><br>' +
         (x.kind === 'restore' ? '<span style="color:#d97706">🔁 Restore request — Premium should already exist on another profile of this email</span>' : dsaEsc(x.planName) + ' · <b>₹' + (x.amount || 0) + '</b> · ' + (x.days || 0) + ' days · UTR <code>' + dsaEsc(x.utr) + '</code>' + (dup ? ' <span style="color:#d97706">(renewal)</span>' : '')) + '</div>' +
         '<button class="btn btn-sm" style="background:#16a34a;color:#fff" onclick="dsaPrApprove(\'' + x.id + '\')">✓ Approve</button><button class="btn btn-sm btn-gh" onclick="dsaPrReject(\'' + x.id + '\')">✕ Reject</button></div>'; }).join('') : 'No requests waiting 🎉';
+    dsaPrBackfill(prem);
     prem.sort(function(a, b) { return (dsaPrMs(a.planExpiry) || 9e15) - (dsaPrMs(b.planExpiry) || 9e15); });
     el('dp-active').innerHTML = prem.length ? '<div style="max-height:300px;overflow:auto">' + prem.map(function(s) {
       var e = dsaPrMs(s.planExpiry), left = e ? Math.ceil((e - Date.now()) / 864e5) : null;
@@ -12130,6 +12143,7 @@ async function dsaPrApprove(id) {
     Object.keys(ids).forEach(function(uid) { b.update(_dsaDb.collection('users').doc(uid), { plan: 'premium', planExpiry: newExp ? firebase.firestore.Timestamp.fromMillis(newExp) : FV.delete() }); });
     b.update(ref, { status: 'approved', resolvedAt: FV.serverTimestamp(), expiry: newExp || 0 });
     await b.commit();
+    await dsaPrMirror(r.email, 'premium', newExp);
     await dsaPrNote(r.email, '💎 Premium activated', newExp ? 'Your Premium is active till ' + new Date(newExp).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) + '. Open Plans → Refresh my plan if you do not see it yet.' : 'Your Premium is active. Open Plans → Refresh my plan if you do not see it yet.');
     toast('✅ Premium activated'); dsaPrLoad();
   } catch (e) { toast('❌ ' + (e.message || 'Could not approve')); }
@@ -12142,7 +12156,8 @@ function dsaPrReject(id) {
 }
 function dsaPrRevoke(uid) {
   if (!confirm('Remove Premium from this student?')) return;
-  _dsaDb.collection('users').doc(uid).update({ plan: 'free', planExpiry: firebase.firestore.FieldValue.delete() }).then(function() { toast('Premium removed'); dsaPrLoad(); }).catch(function(e) { toast('❌ ' + e.message); });
+  var _rs = (window._dsaPrStuds || []).filter(function(x) { return x.uid === uid; })[0];
+  _dsaDb.collection('users').doc(uid).update({ plan: 'free', planExpiry: firebase.firestore.FieldValue.delete() }).then(function() { return _rs ? dsaPrMirror(_rs.email, 'free', 0) : null; }).then(function() { toast('Premium removed'); dsaPrLoad(); }).catch(function(e) { toast('❌ ' + e.message); });
 }
 function dsaPrRemind(uid) {
   var s = (window._dsaPrStuds || []).filter(function(x) { return x.uid === uid; })[0]; if (!s) return;
@@ -12163,6 +12178,7 @@ async function dsaPrGrantEmail() {
     var exp = d ? base + d * 864e5 : 0;
     docs.forEach(function(x) { b.update(x.ref, { plan: 'premium', planExpiry: exp ? firebase.firestore.Timestamp.fromMillis(exp) : firebase.firestore.FieldValue.delete() }); });
     await b.commit();
+    await dsaPrMirror(em, 'premium', exp);
     await dsaPrNote(em, '💎 Premium activated', 'Your Premium is active' + (exp ? ' till ' + new Date(exp).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '') + '. Open Plans → Refresh my plan if you do not see it yet.');
     toast('★ Premium given to ' + em); document.getElementById('dp-gem').value = ''; dsaPrLoad();
   } catch (e) { toast('❌ ' + (e.message || 'Could not give Premium')); }
@@ -12187,7 +12203,7 @@ function dsaSetPlan(uid, plan) {
     var d = prompt('Premium for how many days? (enter 0 for no expiry)', '30'); if (d === null) return; d = Math.max(0, Math.round(+d || 0));
     upd.planExpiry = d ? firebase.firestore.Timestamp.fromMillis(Date.now() + d * 864e5) : FV.delete();
   } else { if (!confirm('Change this student to FREE?')) return; upd.planExpiry = FV.delete(); }
-  _dsaDb.collection('users').doc(uid).update(upd).then(function() { toast(plan === 'premium' ? '★ Premium activated' : 'Student set to Free'); dsaLoadStudents(); document.getElementById('dsa-student-detail').style.display = 'none'; }).catch(function(err) { toast('❌ ' + err.message); });
+  _dsaDb.collection('users').doc(uid).update(upd).then(function() { return _dsaDb.collection('users').doc(uid).get().then(function(sn) { var x = sn.data() || {}; return dsaPrMirror(x.email, plan === 'premium' ? 'premium' : 'free', plan === 'premium' ? dsaPrMs(x.planExpiry) : 0); }); }).then(function() { toast(plan === 'premium' ? '★ Premium activated' : 'Student set to Free'); dsaLoadStudents(); document.getElementById('dsa-student-detail').style.display = 'none'; }).catch(function(err) { toast('❌ ' + err.message); });
 }
 </script>
 <script>
