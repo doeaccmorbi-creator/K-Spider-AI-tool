@@ -1,0 +1,72 @@
+/* =========================================================================
+   Dr. Shreyansh Academy — Books Library (books.js)
+   Premium students download the chapter books (Master Notes, Practice Book,
+   Rank Booster) as Word files; teachers also get the Teacher Edition.
+   Chapter 1 Master Notes is a free sample. Files are protected on the server
+   (functions/tools/dsa-academy/assets/[[path]].js) — a link alone does not open them.
+   NEW screen only; no existing screen is modified.
+   To add Chemistry / Physics later: upload the files to assets/<subject>/chN/ and add the chapter
+   titles in BOOKS below.
+   ========================================================================= */
+(function(){
+'use strict';
+var BOOKS={
+  Biology:{ cls:'Class 11', unit:{1:'I',5:'II',8:'III',11:'IV',14:'V'}, titles:{
+    1:'The Living World',2:'Biological Classification',3:'Plant Kingdom',4:'Animal Kingdom',5:'Morphology of Flowering Plants',
+    6:'Anatomy of Flowering Plants',7:'Structural Organisation in Animals',8:'Cell: The Unit of Life',9:'Cell Cycle and Cell Division',
+    10:'Biomolecules',11:'Photosynthesis in Higher Plants',12:'Respiration in Plants',13:'Plant Growth and Development',
+    14:'Breathing and Exchange of Gases',15:'Body Fluids and Circulation',16:'Digestion and Absorption',
+    17:'Excretory Products and their Elimination',18:'Locomotion and Movement',19:'Neural Control and Coordination',
+    20:'Chemical Coordination and Integration'} },
+  Chemistry:{ cls:'Class 11', titles:{} },
+  Physics:{ cls:'Class 11', titles:{} }
+};
+var KINDS=[['Master_Notes','📘','Master Notes'],['Practice_Book','📝','Practice Book'],['Rank_Booster','🚀','Rank Booster'],['Teacher_Edition','👩‍🏫','Teacher Edition']];
+var B={sub:'Biology',busy:'',q:''};
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function me(){ return DB.currentUser; }
+function isStaff(){ var u=me(); return !!u&&(u.role==='admin'||(u.role==='faculty'&&u.approved!==false)); }
+function isPrem(){ var u=me(); return !!u&&u.plan==='premium'&&!u.planExpired; }
+function again(){ if(ROUTE.view==='books') render(); }
+function live(){ return !!window.FIREBASE_ENABLED&&typeof fbAuth!=='undefined'; }
+
+window.renderBooks=function(){
+  var u=me(); if(!u) return renderAuth();
+  var d=BOOKS[B.sub], n=Object.keys(d.titles).length, can=isPrem()||isStaff();
+  var tabs=Object.keys(BOOKS).map(function(s){ var c=Object.keys(BOOKS[s].titles).length;
+    return '<button class="btn btn-sm '+(s===B.sub?'btn-gold':'btn-outline')+'" onclick="booksSub(\''+s+'\')">'+s+(c?'':' · soon')+'</button>'; }).join(' ');
+  var lock=can?'':'<div class="card" style="padding:16px 18px;margin-bottom:16px;border:1px solid var(--gold-500,#d4a62a)"><b>⭐ Premium feature</b><div style="font-size:13.5px;color:var(--muted);margin-top:4px;line-height:1.6">Chapter 1 Master Notes is a free sample. Unlock Premium to download every chapter\'s Master Notes, Practice Book and Rank Booster.</div><button class="btn btn-gold btn-sm" style="margin-top:10px" onclick="go(\'plans\')">Unlock with Premium →</button></div>';
+  var q=B.q.toLowerCase(), rows='';
+  if(!n){ rows='<div class="card" style="padding:34px;text-align:center"><div style="font-size:32px;margin-bottom:8px">📚</div><div style="font-size:14px;color:var(--muted)">'+esc(B.sub)+' books are coming soon.</div></div>'; }
+  else Object.keys(d.titles).forEach(function(ch){
+    var t=d.titles[ch]; if(q&&(t+' chapter '+ch).toLowerCase().indexOf(q)<0) return;
+    var btns=KINDS.map(function(k){
+      if(k[0]==='Teacher_Edition'&&!isStaff()) return '';
+      var free=(k[0]==='Master_Notes'&&+ch===1), ok=can||free, id=B.sub+'|'+ch+'|'+k[0];
+      return '<button class="btn btn-sm '+(ok?'btn-outline':'btn-outline')+'" style="'+(ok?'':'opacity:.55')+'" onclick="booksDl(\''+B.sub+'\','+ch+',\''+k[0]+'\')">'+(B.busy===id?'⏳ …':(ok?k[1]:'🔒')+' '+k[2])+(free&&!can?' <span style="color:#16a34a">· free</span>':'')+'</button>';
+    }).join(' ');
+    rows+='<div class="card" style="padding:14px 18px;margin-bottom:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:210px"><div style="font-size:11.5px;color:var(--muted)">Chapter '+ch+'</div><div style="font-weight:700">'+esc(t)+'</div></div><div style="display:flex;gap:8px;flex-wrap:wrap">'+btns+'</div></div>';
+  });
+  return '<div class="app-shell">'+sidebar('books')+'<div class="main" style="max-width:1040px">'+
+    '<div class="main-head"><div><h2>Books Library</h2><p>Chapter-wise notes, practice and rank-booster books with all diagrams · downloads as Word (.docx)</p></div></div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px">'+tabs+(n?'<input id="bk-q" class="input" placeholder="Search chapter…" value="'+esc(B.q)+'" oninput="booksQ(this.value)" style="margin-left:auto;max-width:240px">':'')+'</div>'+
+    lock+rows+'</div></div>';
+};
+window.booksSub=function(s){ B.sub=s; B.q=''; again(); };
+window.booksQ=function(v){ B.q=v; again(); setTimeout(function(){ var e=document.getElementById('bk-q'); if(e){ e.focus(); try{ e.setSelectionRange(v.length,v.length); }catch(x){} } },0); };
+window.booksDl=async function(sub,ch,kind){
+  if(!live()||!fbAuth.currentUser){ toast('Please log in with Google to download books','⚠️'); return; }
+  var free=(kind==='Master_Notes'&&+ch===1);
+  if(!free&&!isPrem()&&!isStaff()){ toast('Premium plan required — see Plans','⭐'); go('plans'); return; }
+  var id=sub+'|'+ch+'|'+kind, name='Chapter'+ch+'_'+kind+'.docx';
+  if(B.busy) return; B.busy=id; again();
+  try{
+    var tok=await fbAuth.currentUser.getIdToken();
+    var r=await fetch('assets/'+sub.toLowerCase()+'/ch'+ch+'/'+name,{headers:{Authorization:'Bearer '+tok},cache:'no-store'});
+    if(!r.ok){ var m='Download failed'; try{ m=(await r.json()).error||m; }catch(e){} toast(m,'⚠️'); return; }
+    var b=await r.blob(), a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=sub+'_'+name; document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },4000); toast('Downloading '+name,'⬇️');
+  }catch(e){ toast('Could not download. Check your internet and try again.','⚠️'); }
+  finally{ B.busy=''; again(); }
+};
+})();

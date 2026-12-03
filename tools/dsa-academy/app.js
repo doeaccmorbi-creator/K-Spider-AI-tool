@@ -217,6 +217,7 @@ function render(){
     timetable: R_('renderTimetable'), resources: R_('renderResources'), myattendance: R_('renderMyAttendance'), // campus.js
     parentattendance: R_('renderParentAttendance'), facultyattendance: R_('renderFacultyAttendance'), adminattendance: R_('renderAdminAttendance'), // campus.js
     lectures: R_('renderLectures'), // lectures.js
+    books: R_('renderBooks'), // books.js
     learn: R_('renderLearn'), // learn.js
     qauthor: R_('renderQAuthor'), // qbank.js
     homework: R_('renderHomework'), parenthomework: R_('renderParentHomework'), // homework.js
@@ -282,6 +283,7 @@ const NAV = {
     {id:'learn', ic:'🧠', label:'Learning Hub', view:'learn'},
     {id:'studyhub', ic:'🎯', label:'Study Planner', view:'studyhub'},
     {id:'lectures', ic:'🎬', label:'Video Lectures', view:'lectures'},
+    {id:'books', ic:'📚', label:'Books Library', view:'books'},
     {id:'timetable', ic:'🗓', label:'Timetable', view:'timetable'},
     {id:'resources', ic:'📂', label:'Resource Library', view:'resources'},
     {id:'myattendance', ic:'✅', label:'My Attendance', view:'myattendance'},
@@ -307,6 +309,7 @@ const NAV = {
     {id:'parenthomework', ic:'📌', label:'Homework', view:'parenthomework'},
     {id:'parenttests', ic:'📝', label:'Class Tests', view:'parenttests'},
     {id:'lectures', ic:'🎬', label:'Video Lectures', view:'lectures'},
+    {id:'books', ic:'📚', label:'Books Library', view:'books'},
     {id:'timetable', ic:'🗓', label:'Timetable', view:'timetable'},
     {id:'resources', ic:'📂', label:'Resource Library', view:'resources'},
     {id:'notices', ic:'🔔', label:'Notice Board', view:'notices'},
@@ -330,6 +333,7 @@ const NAV = {
     {id:'batches', ic:'🎓', label:'Batches', view:'batches'},
     {id:'admintanalytics', ic:'📊', label:'Teacher Analytics', view:'admintanalytics'},
     {id:'lectures', ic:'🎬', label:'Video Lectures', view:'lectures'},
+    {id:'books', ic:'📚', label:'Books Library', view:'books'},
     {id:'timetable', ic:'🗓', label:'Timetable', view:'timetable'},
     {id:'resources', ic:'📂', label:'Resource Library', view:'resources'},
     {id:'notices', ic:'🔔', label:'Notice Board', view:'notices'},
@@ -351,6 +355,7 @@ const NAV = {
     {id:'batches', ic:'🎓', label:'Batches', view:'batches'},
     {id:'tanalytics', ic:'📊', label:'Teacher Analytics', view:'tanalytics'},
     {id:'lectures', ic:'🎬', label:'Video Lectures', view:'lectures'},
+    {id:'books', ic:'📚', label:'Books Library', view:'books'},
     {id:'timetable', ic:'🗓', label:'Timetable', view:'timetable'},
     {id:'resources', ic:'📂', label:'Resource Library', view:'resources'},
     {id:'notices', ic:'🔔', label:'Notice Board', view:'notices'},
