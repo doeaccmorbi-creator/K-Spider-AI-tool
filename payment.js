@@ -17,7 +17,7 @@
 (function () {
 
   // 👇 Cloudflare Worker ka URL yahan paste karein (guide ka Step 5). Aakhir mein "/" na lagayein.
-  var API_BASE = 'PASTE_YOUR_WORKER_URL_HERE';
+  var API_BASE = 'https://ks-razorpay.doeaccmorbi.workers.dev';
   var busy = false;
 
   // ── Load Razorpay checkout script on demand ──
