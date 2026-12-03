@@ -16,7 +16,8 @@
 
 (function () {
 
-  var API_BASE = 'https://asia-south1-kspideraimain.cloudfunctions.net';
+  // 👇 Cloudflare Worker ka URL yahan paste karein (guide ka Step 5). Aakhir mein "/" na lagayein.
+  var API_BASE = 'PASTE_YOUR_WORKER_URL_HERE';
   var busy = false;
 
   // ── Load Razorpay checkout script on demand ──
@@ -47,8 +48,13 @@
     });
   }
 
+  var ROUTES = { createRazorpayOrder: 'create-order', verifyRazorpayPayment: 'verify-payment' };
+
   function callApi(name, token, body) {
-    return fetch(API_BASE + '/' + name, {
+    if (API_BASE.indexOf('PASTE_YOUR') === 0) {
+      return Promise.resolve({ status: 500, body: { ok: false, error: 'Payment server abhi set nahi hua (payment.js mein Worker URL daalna baaki hai).' } });
+    }
+    return fetch(API_BASE + '/' + (ROUTES[name] || name), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
       body: JSON.stringify(body)
