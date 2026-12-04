@@ -968,6 +968,8 @@
             <div class="field"><label>Email</label><input type="email" id="f_email"></div>
             <div class="field"><label>Current Address</label><textarea id="f_address"></textarea></div>
             <div class="field"><label>Reference Contact (optional)</label><input type="text" id="f_reference" placeholder="Name, relation, phone"></div>
+            <div class="field"><label>Horoscope / Janam Kundli image (optional — visible only after you accept an interest)</label><input type="file" id="hx_file" accept="image/*" onchange="hxPick(this.files[0])"><img id="hx_prev" style="display:none;max-width:160px;margin-top:6px;border-radius:6px"></div>
+            <div class="switch-row"><input type="checkbox" id="hx_blur"><div><b style="font-size:13px">Blur my photos until I accept an interest</b></div></div>
             <small style="color:var(--muted);">Contact details are hidden from other members until you accept their interest request.</small>
           </fieldset>
 
@@ -1507,7 +1509,7 @@ document.getElementById('bdForm').addEventListener('input', bbUpdatePreview);
 document.getElementById('bdForm').addEventListener('change', bbUpdatePreview);
 
 /* ================= DATA COLLECT / FILL ================= */
-const BV_CONTACT_FIELDS = ['f_mobile','f_whatsapp','f_email','f_address','f_reference'];
+const BV_CONTACT_FIELDS = ['f_mobile','f_whatsapp','f_email','f_address','f_reference','f_horoscope'];
 function bbCollectData(){
   const ids = ['f_name','f_gender','f_marital','f_dob','f_tob','f_pob','f_pob_state','f_height','f_complexion','f_diet','f_blood','f_mothertongue','f_smoking','f_drinking','f_city','f_hobbies',
     'f_subcaste','f_subcaste_other','f_gotra','f_nakshatra','f_rashi','f_manglik','f_kuldevta','f_native',
@@ -1795,7 +1797,7 @@ async function bbOpenProfile(uid){
           const csnap = await BV_DB.collection('brahminBiodata').doc(uid).collection('private').doc('contact').get();
           if(csnap.exists){
             const c = csnap.data();
-            contactHtml = row('Mobile', c.f_mobile) + row('WhatsApp', c.f_whatsapp) + row('Email', c.f_email) + row('Address', c.f_address);
+            contactHtml = row('Mobile', c.f_mobile) + row('WhatsApp', c.f_whatsapp) + row('Email', c.f_email) + row('Address', c.f_address) + (c.f_horoscope && /^data:image\//.test(c.f_horoscope) ? '<tr><td class="k">Horoscope</td><td><img src="'+c.f_horoscope+'" style="max-width:100%;border-radius:6px"></td></tr>' : '');
           } else {
             contactHtml = '<tr><td colspan="2" style="text-align:center;color:var(--muted);padding:10px 0;">⏳ Accepted — waiting for their contact details to sync.</td></tr>';
           }
@@ -2666,6 +2668,19 @@ const _bm0=window.bvMatchScore;window.bvMatchScore=function(me,p){const a=_bm0(m
 /* delete my profile (DPDP right to erasure) */
 async function bvDeleteMe(){const me=bvMe();if(!me||!window.BV_DB){alert('Please login first.');return;}if(!confirm('તમારો બાયોડેટા કાયમ માટે ડિલીટ થશે. Delete your profile permanently?'))return;try{const r=BV_DB.collection('brahminBiodata').doc(me.key);try{await r.collection('private').doc('contact').delete();}catch(e){}await r.delete();try{localStorage.removeItem('bb_draft');}catch(e){}alert('Profile deleted / પ્રોફાઇલ ડિલીટ થઈ ગઈ.');}catch(e){alert('Could not delete: '+e.message);}}
 document.addEventListener('DOMContentLoaded',()=>{ssRender();});
+
+</script>
+<script>
+/* ===== v3 ADD-ONS: horoscope upload (private) · photo blur · profile ID · admin-verified badge ===== */
+let horoDataUrl='';
+function hxPick(f){if(!f)return;const r=new FileReader();r.onload=e=>{const im=new Image();im.onload=()=>{const s=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);let q=.7,u=c.toDataURL('image/jpeg',q);while(u.length>200000&&q>.3){q-=.1;u=c.toDataURL('image/jpeg',q);}horoDataUrl=u;const p=document.getElementById('hx_prev');p.src=u;p.style.display='block';};im.src=e.target.result;};r.readAsDataURL(f);}
+const _cd0=window.bbCollectData;window.bbCollectData=function(){const d=_cd0();d.f_horoscope=horoDataUrl;d.f_blurphoto=document.getElementById('hx_blur').checked?'yes':'no';return d;};
+const _fd0=window.bbFillData;window.bbFillData=function(d){_fd0(d);if(!d)return;if(d.f_horoscope){horoDataUrl=d.f_horoscope;const p=document.getElementById('hx_prev');p.src=horoDataUrl;p.style.display='block';}if(d.f_blurphoto)document.getElementById('hx_blur').checked=d.f_blurphoto==='yes';};
+const _op0=window.bbOpenProfile;window.bbOpenProfile=async function(uid){await _op0(uid);try{const me=bvMe(),card=document.getElementById('viewCard');if(!card||!window.BV_DB)return;let id=0;for(const ch of uid)id=(id*31+ch.charCodeAt(0))>>>0;
+ const sn=await BV_DB.collection('brahminBiodata').doc(uid).get(),d=sn.exists?sn.data():{};let ok=!!(me&&me.key===uid);
+ if(!ok&&me&&d.f_blurphoto==='yes'){const is=await BV_DB.collection('interests').doc([me.key,uid].sort().join('_')).get();ok=is.exists&&is.data().status==='accepted';}
+ card.insertAdjacentHTML('beforeend',`<div style="text-align:center;font-size:11px;color:var(--muted);margin-top:6px">Profile ID: BV-${id.toString(36).toUpperCase().slice(0,6)}${d.adminVerified===true?' · <b style="color:var(--ok)">✔ Verified by K Spider</b>':''}</div>`);
+ if(!ok&&d.f_blurphoto==='yes'){document.querySelectorAll('#viewCard .bd-photo,#galleryStrip img').forEach(i=>i.style.filter='blur(14px)');card.insertAdjacentHTML('beforeend','<div style="text-align:center;font-size:11px">🔒 Photo unlocks after interest is accepted</div>');}}catch(e){}};
 
 </script>
 <script src="/ks-ads.js"></script>
