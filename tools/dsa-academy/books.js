@@ -5,7 +5,7 @@
    Chapter 1 Practice Book is a free sample. Files are protected on the server
    (functions/tools/dsa-academy/assets/[[path]].js) — a link alone does not open them.
    NEW screen only; no existing screen is modified.
-   To add Chemistry / Physics later: upload the files to assets/<subject>/chN/ and add the chapter
+   To add Chemistry / Physics later: upload the files to assets/<Subject>/chN/ (capital first letter, e.g. Biology) and add the chapter
    titles in BOOKS below.
    ========================================================================= */
 (function(){
@@ -62,9 +62,9 @@ window.booksDl=async function(sub,ch,kind){
   if(B.busy) return; B.busy=id; again();
   try{
     var tok=await fbAuth.currentUser.getIdToken();
-    var r=await fetch('assets/'+sub.toLowerCase()+'/ch'+ch+'/'+name,{headers:{Authorization:'Bearer '+tok},cache:'no-store'});
+    var r=await fetch('assets/'+sub+'/ch'+ch+'/'+name,{headers:{Authorization:'Bearer '+tok},cache:'no-store'});
     if(!r.ok){ var m='Download failed'; try{ m=(await r.json()).error||m; }catch(e){} toast(m,'⚠️'); return; }
-    var b=await r.blob(), a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=sub+'_'+name; document.body.appendChild(a); a.click();
+    var b=await r.blob(); var hd=new Uint8Array(await b.slice(0,2).arrayBuffer()); if(hd[0]!==80||hd[1]!==75){ toast('File not found on server. Please tell the admin.','⚠️'); return; } var a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=sub+'_'+name; document.body.appendChild(a); a.click();
     setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },4000); toast('Downloading '+name,'⬇️');
   }catch(e){ toast('Could not download. Check your internet and try again.','⚠️'); }
   finally{ B.busy=''; again(); }
