@@ -2,7 +2,7 @@
    Dr. Shreyansh Academy — Books Library (books.js)
    Premium students download the chapter books (Master Notes, Practice Book,
    Rank Booster) as Word files; teachers also get the Teacher Edition.
-   Chapter 1 Master Notes is a free sample. Files are protected on the server
+   Chapter 1 Practice Book is a free sample. Files are protected on the server
    (functions/tools/dsa-academy/assets/[[path]].js) — a link alone does not open them.
    NEW screen only; no existing screen is modified.
    To add Chemistry / Physics later: upload the files to assets/<subject>/chN/ and add the chapter
@@ -21,7 +21,7 @@ var BOOKS={
   Chemistry:{ cls:'Class 11', titles:{} },
   Physics:{ cls:'Class 11', titles:{} }
 };
-var KINDS=[['Master_Notes','📘','Master Notes'],['Practice_Book','📝','Practice Book'],['Rank_Booster','🚀','Rank Booster'],['Teacher_Edition','👩‍🏫','Teacher Edition']];
+var KINDS=[['Practice_Book','📝','Practice Book'],['Rank_Booster','🚀','Rank Booster']];
 var B={sub:'Biology',busy:'',q:''};
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
 function me(){ return DB.currentUser; }
@@ -35,14 +35,14 @@ window.renderBooks=function(){
   var d=BOOKS[B.sub], n=Object.keys(d.titles).length, can=isPrem()||isStaff();
   var tabs=Object.keys(BOOKS).map(function(s){ var c=Object.keys(BOOKS[s].titles).length;
     return '<button class="btn btn-sm '+(s===B.sub?'btn-gold':'btn-outline')+'" onclick="booksSub(\''+s+'\')">'+s+(c?'':' · soon')+'</button>'; }).join(' ');
-  var lock=can?'':'<div class="card" style="padding:16px 18px;margin-bottom:16px;border:1px solid var(--gold-500,#d4a62a)"><b>⭐ Premium feature</b><div style="font-size:13.5px;color:var(--muted);margin-top:4px;line-height:1.6">Chapter 1 Master Notes is a free sample. Unlock Premium to download every chapter\'s Master Notes, Practice Book and Rank Booster.</div><button class="btn btn-gold btn-sm" style="margin-top:10px" onclick="go(\'plans\')">Unlock with Premium →</button></div>';
+  var lock=can?'':'<div class="card" style="padding:16px 18px;margin-bottom:16px;border:1px solid var(--gold-500,#d4a62a)"><b>⭐ Premium feature</b><div style="font-size:13.5px;color:var(--muted);margin-top:4px;line-height:1.6">Chapter 1 Practice Book is a free sample. Unlock Premium to download every chapter\'s Practice Book and Rank Booster.</div><button class="btn btn-gold btn-sm" style="margin-top:10px" onclick="go(\'plans\')">Unlock with Premium →</button></div>';
   var q=B.q.toLowerCase(), rows='';
   if(!n){ rows='<div class="card" style="padding:34px;text-align:center"><div style="font-size:32px;margin-bottom:8px">📚</div><div style="font-size:14px;color:var(--muted)">'+esc(B.sub)+' books are coming soon.</div></div>'; }
   else Object.keys(d.titles).forEach(function(ch){
     var t=d.titles[ch]; if(q&&(t+' chapter '+ch).toLowerCase().indexOf(q)<0) return;
     var btns=KINDS.map(function(k){
       if(k[0]==='Teacher_Edition'&&!isStaff()) return '';
-      var free=(k[0]==='Master_Notes'&&+ch===1), ok=can||free, id=B.sub+'|'+ch+'|'+k[0];
+      var free=(k[0]==='Practice_Book'&&+ch===1), ok=can||free, id=B.sub+'|'+ch+'|'+k[0];
       return '<button class="btn btn-sm '+(ok?'btn-outline':'btn-outline')+'" style="'+(ok?'':'opacity:.55')+'" onclick="booksDl(\''+B.sub+'\','+ch+',\''+k[0]+'\')">'+(B.busy===id?'⏳ …':(ok?k[1]:'🔒')+' '+k[2])+(free&&!can?' <span style="color:#16a34a">· free</span>':'')+'</button>';
     }).join(' ');
     rows+='<div class="card" style="padding:14px 18px;margin-bottom:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:210px"><div style="font-size:11.5px;color:var(--muted)">Chapter '+ch+'</div><div style="font-weight:700">'+esc(t)+'</div></div><div style="display:flex;gap:8px;flex-wrap:wrap">'+btns+'</div></div>';
@@ -56,7 +56,7 @@ window.booksSub=function(s){ B.sub=s; B.q=''; again(); };
 window.booksQ=function(v){ B.q=v; again(); setTimeout(function(){ var e=document.getElementById('bk-q'); if(e){ e.focus(); try{ e.setSelectionRange(v.length,v.length); }catch(x){} } },0); };
 window.booksDl=async function(sub,ch,kind){
   if(!live()||!fbAuth.currentUser){ toast('Please log in with Google to download books','⚠️'); return; }
-  var free=(kind==='Master_Notes'&&+ch===1);
+  var free=(kind==='Practice_Book'&&+ch===1);
   if(!free&&!isPrem()&&!isStaff()){ toast('Premium plan required — see Plans','⭐'); go('plans'); return; }
   var id=sub+'|'+ch+'|'+kind, name='Chapter'+ch+'_'+kind+'.docx';
   if(B.busy) return; B.busy=id; again();
