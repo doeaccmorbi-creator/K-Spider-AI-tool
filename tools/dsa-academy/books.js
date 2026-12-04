@@ -27,9 +27,31 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){retu
 function me(){ return DB.currentUser; }
 function isStaff(){ var u=me(); return !!u&&(u.role==='admin'||(u.role==='faculty'&&u.approved!==false)); }
 function isPrem(){ var u=me(); return !!u&&u.plan==='premium'&&!u.planExpired; }
-function again(){ if(ROUTE.view==='books') render(); }
+function again(){ if(ROUTE.view==='books'||ROUTE.view==='subject'||ROUTE.view==='chapter') render(); }
 function live(){ return !!window.FIREBASE_ENABLED&&typeof fbAuth!=='undefined'; }
 
+
+function btnsFor(sub,ch){
+  var can=isPrem()||isStaff();
+  return KINDS.map(function(k){
+    var free=(k[0]==='Practice_Book'&&+ch===1), ok=can||free, id=sub+'|'+ch+'|'+k[0];
+    return '<button class="btn btn-sm btn-outline" style="'+(ok?'':'opacity:.55')+'" onclick="booksDl(\''+sub+'\','+ch+',\''+k[0]+'\')">'+(B.busy===id?'⏳ …':(ok?k[1]:'🔒')+' '+k[2])+(free&&!can?' <span style="color:#16a34a">· free</span>':'')+'</button>';
+  }).join(' ');
+}
+window.booksHas=function(sub,ch){ var d=BOOKS[sub]; return !!(d&&d.titles&&d.titles[ch]); };
+window.booksBtns=function(sub,ch){ return window.booksHas(sub,ch)?btnsFor(sub,ch):''; };
+window.booksSection=function(sub){
+  var d=BOOKS[sub]; if(!d||!Object.keys(d.titles).length) return '';
+  var can=isPrem()||isStaff();
+  var rows=Object.keys(d.titles).map(function(ch){
+    return '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--border,rgba(255,255,255,.08))"><div style="flex:1;min-width:200px"><span style="font-size:11.5px;color:var(--muted)">Chapter '+ch+'</span> <b style="margin-left:6px">'+esc(d.titles[ch])+'</b></div><div style="display:flex;gap:8px;flex-wrap:wrap">'+btnsFor(sub,ch)+'</div></div>';
+  }).join('');
+  return '<div class="card" style="padding:18px 20px;margin-top:22px"><h3 style="font-size:16px;margin-bottom:4px">📚 '+esc(sub)+' Books — all '+Object.keys(d.titles).length+' chapters</h3><p style="font-size:13px;color:var(--muted);margin-bottom:8px">Practice Book and Rank Booster as Word (.docx) with all diagrams.'+(can?'':' Chapter 1 Practice Book is free; Premium unlocks the rest.')+'</p>'+rows+'</div>';
+};
+window.booksChapterCard=function(sub,ch){
+  if(!window.booksHas(sub,ch)) return '<div class="empty"><div class="ic">📚</div>Books for this chapter are coming soon.</div>';
+  return '<div class="card" style="padding:26px"><h3 style="font-size:17px;margin-bottom:6px">📚 Chapter '+ch+' Books</h3><p style="color:var(--muted);font-size:13.5px;margin-bottom:16px">Download the Practice Book and Rank Booster for this chapter as Word (.docx) with all diagrams.</p><div style="display:flex;gap:10px;flex-wrap:wrap">'+btnsFor(sub,ch)+'</div></div>';
+};
 window.renderBooks=function(){
   var u=me(); if(!u) return renderAuth();
   var d=BOOKS[B.sub], n=Object.keys(d.titles).length, can=isPrem()||isStaff();
@@ -40,11 +62,7 @@ window.renderBooks=function(){
   if(!n){ rows='<div class="card" style="padding:34px;text-align:center"><div style="font-size:32px;margin-bottom:8px">📚</div><div style="font-size:14px;color:var(--muted)">'+esc(B.sub)+' books are coming soon.</div></div>'; }
   else Object.keys(d.titles).forEach(function(ch){
     var t=d.titles[ch]; if(q&&(t+' chapter '+ch).toLowerCase().indexOf(q)<0) return;
-    var btns=KINDS.map(function(k){
-      if(k[0]==='Teacher_Edition'&&!isStaff()) return '';
-      var free=(k[0]==='Practice_Book'&&+ch===1), ok=can||free, id=B.sub+'|'+ch+'|'+k[0];
-      return '<button class="btn btn-sm '+(ok?'btn-outline':'btn-outline')+'" style="'+(ok?'':'opacity:.55')+'" onclick="booksDl(\''+B.sub+'\','+ch+',\''+k[0]+'\')">'+(B.busy===id?'⏳ …':(ok?k[1]:'🔒')+' '+k[2])+(free&&!can?' <span style="color:#16a34a">· free</span>':'')+'</button>';
-    }).join(' ');
+    var btns=btnsFor(B.sub,ch);
     rows+='<div class="card" style="padding:14px 18px;margin-bottom:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:210px"><div style="font-size:11.5px;color:var(--muted)">Chapter '+ch+'</div><div style="font-weight:700">'+esc(t)+'</div></div><div style="display:flex;gap:8px;flex-wrap:wrap">'+btns+'</div></div>';
   });
   return '<div class="app-shell">'+sidebar('books')+'<div class="main" style="max-width:1040px">'+
@@ -63,7 +81,7 @@ window.booksDl=async function(sub,ch,kind){
   try{
     var tok=await fbAuth.currentUser.getIdToken();
     var r=await fetch('assets/'+sub+'/ch'+ch+'/'+name,{headers:{Authorization:'Bearer '+tok},cache:'no-store'});
-    if(!r.ok){ var m='Download failed'; try{ m=(await r.json()).error||m; }catch(e){} toast(m,'⚠️'); return; }
+    if(!r.ok){ var m='Download failed ('+r.status+')'; try{ m=(await r.json()).error||m; }catch(e){} toast(m,'⚠️'); return; }
     var b=await r.blob(); var hd=new Uint8Array(await b.slice(0,2).arrayBuffer()); if(hd[0]!==80||hd[1]!==75){ toast('File not found on server. Please tell the admin.','⚠️'); return; } var a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=sub+'_'+name; document.body.appendChild(a); a.click();
     setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },4000); toast('Downloading '+name,'⬇️');
   }catch(e){ toast('Could not download. Check your internet and try again.','⚠️'); }

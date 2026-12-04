@@ -1017,6 +1017,7 @@ function renderSubjectChapters(){
           </div>
         </div>`;
       }).join('')}
+      ${window.booksSection ? window.booksSection(subject) : ''}
     </div>
   </div>`;
 }
@@ -1042,12 +1043,15 @@ function renderChapter(){
     {id:'DPP-3', label:'DPP-3 · Advanced'},
     {id:'Chapter Test', label:'Chapter Test'},
   ];
+  if(window.booksHas && window.booksHas(subject,chapter)) tabs.push({id:'books', label:'📚 Books'});
 
   let body = '';
   if(tab==='notes'){
     body = renderNotesReader(subject, chapter);
   } else if(tab==='rankbooster'){
     body = renderRankBooster(subject, chapter);
+  } else if(tab==='books' && window.booksChapterCard){
+    body = window.booksChapterCard(subject, chapter);
   } else {
     const sec = sections[tab];
     body = `
