@@ -2,7 +2,7 @@
 // Every request under /tools/dsa-academy/assets/ passes through here.
 //  - images and everything that is NOT a .docx  -> served as before (public)
 //  - .docx books -> only for a signed-in student with active Premium (or approved staff).
-//    Chapter 1 Master Notes is a free sample for any signed-in user.
+//    Chapter 1 Practice Book is a free sample for any signed-in user.
 //    "Teacher_Edition" files are for admin / approved faculty only.
 // The student's own Firebase login token is checked by Firestore itself (its rules decide), so no secret key is needed.
 const PROJECT = 'dsacademy-42f59';
@@ -44,7 +44,7 @@ export async function onRequest(context) {
   const uid = pl.user_id || pl.sub;
   const file = decodeURIComponent(url.pathname.split('/').pop());
   const isTeacher = /Teacher_Edition/i.test(file);
-  const isSample = /^Chapter1_Master_Notes\.docx$/i.test(file);
+  const isSample = /^Chapter1_Practice_Book\.docx$/i.test(file);
 
   const me = await fsGet('users/' + encodeURIComponent(uid), tok);      // Firestore rules: a user can read only their own profile
   if (!me) return deny(401, 'Session expired. Please log in again.');
