@@ -1101,9 +1101,11 @@
         </div>
         <div class="field"><label>Diet</label><select id="flt_diet"><option value="">Any</option><option>Pure Vegetarian</option><option>Vegetarian (Egg OK)</option><option>Jain</option></select></div>
         <div class="field"><label>Manglik</label><select id="flt_manglik"><option value="">Any</option><option>Non-Manglik</option><option>Manglik</option></select></div>
-        <div style="display:flex;gap:6px;margin-bottom:8px"><button class="btn btn-ghost" onclick="ssSave()">💾 Save</button><select id="ss_sel" onchange="ssLoad(this.value)" style="flex:1"></select><button class="btn btn-ghost" onclick="ssDel()">🗑</button></div><button class="btn btn-primary" style="width:100%;" onclick="bbLoadBrowse()">શોધો</button>
+        <div class="row2"><div class="field"><label>Min height (cm)</label><select id="flt_hmin"><option value="">Any</option><option>150</option><option>155</option><option>160</option><option>165</option><option>170</option><option>175</option><option>180</option></select></div><div class="field"><label>Max height (cm)</label><select id="flt_hmax"><option value="">Any</option><option>160</option><option>165</option><option>170</option><option>175</option><option>180</option><option>190</option></select></div></div><div class="field"><label>Same Gotra</label><select id="flt_gotra"><option value="">Show all</option><option value="hide">Hide same Gotra</option></select></div>
+<div style="display:flex;gap:6px;margin-bottom:8px"><button class="btn btn-ghost" onclick="ssSave()">💾 Save</button><select id="ss_sel" onchange="ssLoad(this.value)" style="flex:1"></select><button class="btn btn-ghost" onclick="ssDel()">🗑</button></div><button class="btn btn-primary" style="width:100%;" onclick="bbLoadBrowse()">શોધો</button>
       </div>
       <div>
+        <div id="hx_sug"></div>
         <div class="card-grid" id="browseGrid"><div class="empty-state">Sign in to browse published biodatas.</div></div>
       </div>
     </div>
@@ -2654,7 +2656,7 @@ function kTr(h){if(window.KLANG!=='hi')return h;const R=(a,b)=>{h=h.split(a).joi
  KE.PN.forEach((n,i)=>{h=h.replace(new RegExp('\\b'+n+'\\b','g'),PH[i]);});return h;}
 const _kr0=window.kReport;window.kReport=function(c,n){return kTr(_kr0(c,n));};
 /* saved searches (device-local) */
-const SSK=['flt_gender','flt_agemin','flt_agemax','flt_subcaste','flt_city','flt_edu','flt_diet','flt_manglik'];
+const SSK=['flt_hmin','flt_hmax','flt_gotra','flt_gender','flt_agemin','flt_agemax','flt_subcaste','flt_city','flt_edu','flt_diet','flt_manglik'];
 function ssList(){try{return JSON.parse(localStorage.getItem('bb_saved_searches')||'[]');}catch(e){return[];}}
 function ssRender(){const s=document.getElementById('ss_sel');if(s)s.innerHTML='<option value="">Saved searches…</option>'+ssList().map((x,i)=>`<option value="${i}">${bvEsc(x.n)}</option>`).join('');}
 function ssSave(){const n=prompt('Search name / સર્ચનું નામ:');if(!n)return;const o={n:n.slice(0,30),v:{}};SSK.forEach(k=>o.v[k]=document.getElementById(k).value);const l=ssList();l.push(o);try{localStorage.setItem('bb_saved_searches',JSON.stringify(l.slice(-10)));}catch(e){}ssRender();}
@@ -2681,6 +2683,19 @@ const _op0=window.bbOpenProfile;window.bbOpenProfile=async function(uid){await _
  if(!ok&&me&&d.f_blurphoto==='yes'){const is=await BV_DB.collection('interests').doc([me.key,uid].sort().join('_')).get();ok=is.exists&&is.data().status==='accepted';}
  card.insertAdjacentHTML('beforeend',`<div style="text-align:center;font-size:11px;color:var(--muted);margin-top:6px">Profile ID: BV-${id.toString(36).toUpperCase().slice(0,6)}${d.adminVerified===true?' · <b style="color:var(--ok)">✔ Verified by K Spider</b>':''}</div>`);
  if(!ok&&d.f_blurphoto==='yes'){document.querySelectorAll('#viewCard .bd-photo,#galleryStrip img').forEach(i=>i.style.filter='blur(14px)');card.insertAdjacentHTML('beforeend','<div style="text-align:center;font-size:11px">🔒 Photo unlocks after interest is accepted</div>');}}catch(e){}};
+
+</script>
+<script>
+/* ===== v4 ADD-ONS: height + same-gotra filters · daily suggestions ===== */
+function hxCm(s){s=String(s||'');let m=s.match(/(\d{3})\s*cm/i)||s.match(/^\s*(1\d\d)\b/);if(m)return +m[1];m=s.match(/(\d)\s*(?:'|’|′|ft|\.)\s*(\d{1,2})?/);return m?Math.round((+m[1]*12+(+m[2]||0))*2.54):null;}
+const _rb0=window.bbRenderBrowse;window.bbRenderBrowse=function(){const all=bbAllProfiles,mn=+document.getElementById('flt_hmin').value||0,mx=+document.getElementById('flt_hmax').value||999,hg=document.getElementById('flt_gotra').value==='hide',mg=String(bbCollectData().f_gotra||'').trim().toLowerCase();
+ if(mn||mx<999||(hg&&mg))bbAllProfiles=all.filter(p=>{if(mn||mx<999){const h=hxCm(p.f_height);if(h===null||h<mn||h>mx)return false;}if(hg&&mg&&String(p.f_gotra||'').trim().toLowerCase()===mg)return false;return true;});
+ try{_rb0();}finally{bbAllProfiles=all;}};
+function hxSuggest(){const box=document.getElementById('hx_sug');if(!box)return;const me=bbCollectData();if(!me.f_gender||!bbAllProfiles.length){box.innerHTML='';return;}
+ const L=bbAllProfiles.filter(p=>p.f_gender&&p.f_gender!==me.f_gender).map(p=>[bvMatchScore(me,p),p]).sort((a,b)=>b[0]-a[0]).slice(0,12);if(!L.length){box.innerHTML='';return;}
+ const st=(Math.floor(Date.now()/864e5)*4)%Math.max(1,L.length-3),S=L.slice(st,st+4);
+ box.innerHTML='<div class="panel" style="margin-bottom:14px"><b>⭐ Today\'s suggestions / આજના સૂચનો</b><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:8px">'+S.map(([sc,p])=>{p=bvEscObj(p);const a=bbAge(p.f_dob);return `<div onclick="bbOpenProfile('${p.uid}')" style="cursor:pointer;border:1px solid rgba(184,134,11,.4);border-radius:10px;padding:8px;text-align:center;font-size:12px"><b>${p.f_name||'Member'}</b><br>${a?a+' yrs · ':''}${p.f_city||''}<br><span style="color:var(--ok);font-weight:700">${sc}% match</span></div>`;}).join('')+'</div></div>';}
+const _lb0=window.bbLoadBrowse;window.bbLoadBrowse=async function(){await _lb0.apply(this,arguments);try{hxSuggest();}catch(e){}};
 
 </script>
 <script src="/ks-ads.js"></script>
