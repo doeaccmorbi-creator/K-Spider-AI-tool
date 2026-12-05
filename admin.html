@@ -10048,6 +10048,61 @@ function vvDetailDelete() {
   vvCloseDetail();
 }
 
+/* ===== BRAHMIN VIVAAH ADMIN v2 ADD-ONS (additive only — no existing function body was edited) =====
+   Adds: Verified badge toggle (adminVerified), consent / Kundli-Milan-permission visibility,
+   extra stat cards, extra filter, CSV export, horoscope + trust block in the detail modal. */
+(function(){
+  function pid(u){var n=0;for(var i=0;i<String(u).length;i++)n=(n*31+String(u).charCodeAt(i))>>>0;return 'BV-'+n.toString(36).toUpperCase().slice(0,6);}
+  var grid=document.querySelector('#panel-vivaah-only > div[style*="grid-template-columns"]');
+  function card(id,c,l){return '<div style="background:var(--bg2);border-radius:10px;padding:14px;text-align:center"><div style="font-size:1.6rem;font-weight:800;color:'+c+'" id="'+id+'">—</div><div style="font-size:.72rem;color:var(--t3)">'+l+'</div></div>';}
+  if(grid)grid.insertAdjacentHTML('beforeend',card('vv-stat-verified','#0ea5e9','Verified Profiles')+card('vv-stat-noconsent','#ef4444','No Consent Recorded')+card('vv-stat-milan','#14b8a6','Milan Permission ON'));
+  var s=document.getElementById('vv-search');
+  if(s)s.insertAdjacentHTML('afterend','<select id="vv-filter2" onchange="vvFilterProfiles()" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg2);color:var(--t1);font-size:.8rem"><option value="">All profiles</option><option value="pub">Published only</option><option value="ver">Verified</option><option value="unver">Not verified</option><option value="nocons">No consent</option><option value="milan">Milan permission ON</option></select> <button class="btn btn-sm btn-gh" onclick="vvExportCSV()">⬇ CSV</button>');
+  var _FP=vvFilterProfiles,_RP=vvRenderProfiles,_VP=vvViewProfile;
+  vvFilterProfiles=function(){
+    var all=vvProfiles,f=(document.getElementById('vv-filter2')||{}).value||'';
+    function set(id,v){var e=document.getElementById(id);if(e)e.textContent=v;}
+    set('vv-stat-verified',all.filter(function(p){return p.adminVerified===true;}).length);
+    set('vv-stat-noconsent',all.filter(function(p){return !p.f_consent;}).length);
+    set('vv-stat-milan',all.filter(function(p){return p.f_milan_ok==='yes';}).length);
+    if(f)vvProfiles=all.filter(function(p){return f==='pub'?p.visibility==='public':f==='ver'?p.adminVerified===true:f==='unver'?p.adminVerified!==true:f==='nocons'?!p.f_consent:p.f_milan_ok==='yes';});
+    try{_FP();}finally{vvProfiles=all;}
+  };
+  vvRenderProfiles=function(list){
+    _RP(list);var rows=document.querySelectorAll('#vv-table-body tr');
+    list.forEach(function(p,i){var r=rows[i];if(!r||!r.children[1])return;var b='';
+      if(p.adminVerified===true)b+=' <span title="Verified by admin" style="color:#0ea5e9">✔</span>';
+      if(!p.f_consent)b+=' <span title="No consent recorded" style="color:#ef4444">⚠</span>';
+      if(p.f_milan_ok==='yes')b+=' <span title="Kundli Milan permission ON">🔮</span>';
+      r.children[1].insertAdjacentHTML('beforeend',b);});
+  };
+  window.vvToggleVerify=function(id,cur){
+    if(!confirm((cur?'Remove the Verified badge from':'Mark as VERIFIED:')+' '+id+' ?'))return;
+    db.collection('brahminBiodata').doc(id).update({adminVerified:!cur}).then(function(){vvLoad(vvTab);}).catch(function(e){alert('Failed: '+e.message);});
+  };
+  vvViewProfile=function(id){
+    _VP(id);
+    var vb=document.getElementById('vv-detail-vis-btn'),ft=vb&&vb.parentNode;
+    if(ft&&!document.getElementById('vv-detail-ver-btn'))ft.insertAdjacentHTML('afterbegin','<button class="btn btn-sm" id="vv-detail-ver-btn" style="background:#0ea5e9;color:#fff" onclick="vvToggleVerify(vvDetailId,this.dataset.cur===\'1\');vvCloseDetail();">🛡 Mark Verified</button>');
+    Promise.all([db.collection('brahminBiodata').doc(id).get(),db.collection('brahminBiodata').doc(id).collection('private').doc('contact').get().catch(function(){return null;})]).then(function(r){
+      if(!r[0].exists)return;var p=r[0].data(),c=(r[1]&&r[1].exists)?r[1].data():{},ver=p.adminVerified===true;
+      var vbtn=document.getElementById('vv-detail-ver-btn');if(vbtn){vbtn.dataset.cur=ver?'1':'0';vbtn.textContent=ver?'✔ Remove Verified':'🛡 Mark Verified';}
+      function row(a,b){return '<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--br);font-size:.8rem"><span style="color:var(--t3)">'+a+'</span><b>'+bvEsc(b)+'</b></div>';}
+      var h='<div style="margin-top:6px;padding:12px;border:1px dashed #0ea5e9;border-radius:10px"><div style="font-size:.72rem;font-weight:800;color:#0ea5e9;margin-bottom:6px">TRUST &amp; PRIVACY</div>'+
+        row('Profile ID',pid(id))+row('Verified badge',ver?'Yes':'No')+row('Consent (Privacy + Terms)',p.f_consent||'NOT GIVEN')+row('Kundli Milan permission',p.f_milan_ok||'not set (off)')+row('Blur photos until accepted',p.f_blurphoto||'no');
+      if(c.f_horoscope&&/^data:image\//.test(c.f_horoscope))h+='<div style="margin-top:8px;font-size:.78rem;color:var(--t3)">Horoscope image (admin-only):</div><img src="'+c.f_horoscope+'" style="max-width:100%;border-radius:8px;margin-top:4px">';
+      h+='</div>';
+      (function put(n){var b=document.getElementById('vv-detail-body');if(b&&b.innerHTML.indexOf('Loading')!==0&&b.innerHTML.length>40){if(!b.querySelector('[data-vv2]'))b.insertAdjacentHTML('beforeend',h.replace('<div style="margin-top:6px','<div data-vv2="1" style="margin-top:6px'));}else if(n<24)setTimeout(function(){put(n+1);},250);})(0);
+    }).catch(function(){});
+  };
+  window.vvExportCSV=function(){
+    var rows=[['id','profile_id','name','email','gender','city','subcaste','visibility','verified','consent','milan_permission']];
+    vvProfiles.forEach(function(p){rows.push([p._id,pid(p._id),p.f_name,p.email,p.f_gender,p.f_city,p.f_subcaste==='other'?p.f_subcaste_other:p.f_subcaste,p.visibility,p.adminVerified===true?'yes':'no',p.f_consent||'',p.f_milan_ok||'']);});
+    var csv=rows.map(function(r){return r.map(function(v){v=String(v==null?'':v);if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';}).join(',');}).join('\r\n');
+    var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='brahmin-vivaah-profiles.csv';a.click();
+  };
+})();
+
 function bvDiag(msg, isError) {
   var el = document.getElementById('bv-diag');
   if (!el) return;
