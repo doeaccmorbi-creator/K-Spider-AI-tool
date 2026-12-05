@@ -970,6 +970,7 @@
             <div class="field"><label>Reference Contact (optional)</label><input type="text" id="f_reference" placeholder="Name, relation, phone"></div>
             <div class="field"><label>Horoscope / Janam Kundli image (optional — visible only after you accept an interest)</label><input type="file" id="hx_file" accept="image/*" onchange="hxPick(this.files[0])"><img id="hx_prev" style="display:none;max-width:160px;margin-top:6px;border-radius:6px"></div>
             <div class="switch-row"><input type="checkbox" id="hx_blur"><div><b style="font-size:13px">Blur my photos until I accept an interest</b></div></div>
+            <div class="switch-row" style="border:1px solid var(--gold);border-radius:8px;padding:8px"><input type="checkbox" id="hx_consent"><div style="font-size:13px"><b>I agree *</b> — my details are true, I am eligible (women 18+, men 21+), and I accept the <a href="#" onclick="hxLegal('privacy');return false">Privacy Policy</a> &amp; <a href="#" onclick="hxLegal('terms');return false">Terms</a>. / હું ગોપનીયતા નીતિ અને શરતો સ્વીકારું છું.</div></div>
             <div class="switch-row"><input type="checkbox" id="hx_milan"><div><b style="font-size:13px">Allow other members to use my birth details for Kundli Milan / મારી જન્મ વિગતો કુંડળી મિલન માટે વાપરવા દો</b><br><small style="color:var(--muted)">If off, nobody can pick or match your birth details (your own use is not affected).</small></div></div>
             <small style="color:var(--muted);">Contact details are hidden from other members until you accept their interest request.</small>
           </fieldset>
@@ -1109,6 +1110,7 @@
       <div>
         <div id="hx_sug"></div>
         <div class="card-grid" id="browseGrid"><div class="empty-state">Sign in to browse published biodatas.</div></div>
+        <div id="hx_more" style="text-align:center;margin:14px"></div>
       </div>
     </div>
   </div>
@@ -1165,6 +1167,7 @@
 </section>
 
 <script>
+var BV_PAGE=40;
 /* ===== K SPIDER KUNDLI ENGINE · client-side · astronomy-engine (MIT) · Lahiri · whole-sign ===== */
 function bvEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function bvEscObj(o){const r={};for(const k in o){const v=o[k];r[k]=typeof v==='string'?(k.indexOf('photo')===0?(/^data:image\//.test(v)?v:''):bvEsc(v)):v;}return r;}
@@ -1658,7 +1661,8 @@ async function bbLoadBrowse(){
   try{
     let blocked = [];
     try{ const bsnap = await BV_DB.collection('blocks').doc(me.key).get(); if(bsnap.exists) blocked = bsnap.data().blockedUids||[]; }catch(e){}
-    const snap = await BV_DB.collection('brahminBiodata').where('visibility','==','public').limit(100).get();
+    let snap; try{ snap = await BV_DB.collection('brahminBiodata').where('visibility','==','public').orderBy(firebase.firestore.FieldPath.documentId()).limit(BV_PAGE).get(); }catch(_e){ snap = await BV_DB.collection('brahminBiodata').where('visibility','==','public').limit(BV_PAGE).get(); }
+    window.hxLast = snap.docs[snap.docs.length-1]||null; window.hxBlocked = blocked; window.hxMore = snap.size>=BV_PAGE;
     bbAllProfiles = [];
     snap.forEach(d=>{ if(d.id !== me.key && !blocked.includes(d.id)) bbAllProfiles.push({ uid:d.id, ...d.data() }); });
     bbAllProfiles.sort((a,b)=> (b.updatedAt?.toMillis?.()||0) - (a.updatedAt?.toMillis?.()||0));
@@ -2711,7 +2715,7 @@ const _sk1=window.bbShowKundli;window.bbShowKundli=function(o){return hxAllowed(
 let hxMem={};
 async function hxLoadMembers(){const ps=['mb','mg'];if(!document.getElementById('mb_pick'))return;const msg=t=>ps.forEach(p=>{document.getElementById(p+'_pick').innerHTML='<option value="">'+t+'</option>';});
  const me=window.bvMe&&bvMe();if(!window.BV_DB||!me){msg('Sign in to pick from uploaded biodatas');return;}
- try{const sn=await BV_DB.collection('brahminBiodata').limit(300).get();hxMem={};sn.forEach(d=>{const x=d.data();if((x.f_milan_ok==='yes'||d.id===me.key)&&x.f_dob&&x.f_tob&&!x.f_tob_unknown)hxMem[d.id]=x;});
+ try{const sn=await BV_DB.collection('brahminBiodata').where('f_milan_ok','==','yes').limit(200).get();hxMem={};try{const od=await BV_DB.collection('brahminBiodata').doc(me.key).get();if(od.exists){const x=od.data();if(x.f_dob&&x.f_tob&&!x.f_tob_unknown)hxMem[me.key]=x;}}catch(e){}sn.forEach(d=>{const x=d.data();if((x.f_milan_ok==='yes'||d.id===me.key)&&x.f_dob&&x.f_tob&&!x.f_tob_unknown)hxMem[d.id]=x;});
  [['mb','Male'],['mg','Female']].forEach(([p,g])=>{const s=document.getElementById(p+'_pick');s.innerHTML='';const o0=document.createElement('option');o0.value='';o0.textContent='— Select uploaded biodata —';s.appendChild(o0);
   Object.keys(hxMem).filter(k=>hxMem[k].f_gender===g).forEach(k=>{const x=hxMem[k],o=document.createElement('option'),a=bbAge(x.f_dob);o.value=k;o.textContent=(k===me.key?'⭐ My profile — ':'')+(x.f_name||'Member')+(a?' · '+a+'y':'')+(x.f_city?' · '+x.f_city:'');s.appendChild(o);});});}catch(e){msg('Could not load profiles');}}
 function hxPickProfile(p,uid){const d=hxMem[uid],n=document.getElementById(p+'_pnote');if(!d)return;const set=(k,v)=>{document.getElementById(p+'_'+k).value=v||'';};
@@ -5046,6 +5050,25 @@ async function hxOpenDeep(){let pid;try{pid=sessionStorage.getItem('bv_deeplink'
  if(!uid){sn=await BV_DB.collection('brahminBiodata').limit(300).get();sn.forEach(d=>{if(!uid&&hxPid(d.id)===pid)uid=d.id;});}
  try{sessionStorage.removeItem('bv_deeplink');}catch(e){}if(uid)bbOpenProfile(uid);else alert('Profile not found / પ્રોફાઇલ મળી નથી');}catch(e){return false;}return true;}
 (function(){let n=0;const t=setInterval(async()=>{if(++n>40||await hxOpenDeep())clearInterval(t);},1500);})();
+
+</script>
+<div style="text-align:center;font-size:12px;padding:10px;color:#889"><a href="#" onclick="hxLegal('privacy');return false">Privacy Policy</a> · <a href="#" onclick="hxLegal('terms');return false">Terms of Use</a></div>
+<script>
+/* ===== v7: pagination (load more) · cheaper Milan query · legal pages + consent gate ===== */
+async function hxMoreProfiles(){const btn=document.getElementById('hx_more');if(!window.hxLast||!window.BV_DB)return;btn.innerHTML='Loading…';try{const me=bvMe();
+ const sn=await BV_DB.collection('brahminBiodata').where('visibility','==','public').orderBy(firebase.firestore.FieldPath.documentId()).startAfter(window.hxLast).limit(BV_PAGE).get();
+ window.hxLast=sn.docs[sn.docs.length-1]||window.hxLast;window.hxMore=sn.size>=BV_PAGE;const have=new Set(bbAllProfiles.map(p=>p.uid));
+ sn.forEach(d=>{if(d.id!==me.key&&!(window.hxBlocked||[]).includes(d.id)&&!have.has(d.id))bbAllProfiles.push({uid:d.id,...d.data()});});bbRenderBrowse();}catch(e){}hxMoreBtn();}
+function hxMoreBtn(){const b=document.getElementById('hx_more');if(b)b.innerHTML=window.hxMore?'<button class="btn btn-ghost" onclick="hxMoreProfiles()">⬇ Load more profiles / વધુ પ્રોફાઇલ</button>':'';}
+const _lb3=window.bbLoadBrowse;window.bbLoadBrowse=async function(){await _lb3.apply(this,arguments);hxMoreBtn();};
+/* legal */
+const HXL={privacy:`<h3>Privacy Policy / ગોપનીયતા નીતિ</h3><p><b>Who we are:</b> Brahmin Vivaah is a free tool of K Spider for Kreation (kspiderai.in).</p><p><b>Data we collect:</b> biodata you enter (name, date/time/place of birth, Gotra, Nakshatra, education, occupation, optional income, family details, photos, partner preferences); contact details (mobile, WhatsApp, email, address); optional horoscope image; your login email; and activity such as interests, shortlists and profile views.</p><p><b>Who can see what:</b> when you publish, your biodata fields and photos are visible to logged-in members. Your contact details and horoscope image are shown only to a member whose interest you accept. You can blur your photos until acceptance and choose whether others may use your birth details for Kundli Milan.</p><p><b>Use:</b> matching, Kundli calculation (done in your browser), safety, moderation and support. We do not sell your personal data.</p><p><b>Storage:</b> data is stored with Google Firebase. No system is perfectly secure; we take reasonable steps to protect it.</p><p><b>Your rights:</b> edit your biodata any time; delete it from Dashboard → "Delete my profile"; or write to the Grievance Officer below.</p><p><b>Age:</b> only for adults (women 18+, men 21+). <b>Retention:</b> until you delete your profile.</p><p><b>Grievance Officer:</b> Gaurang Raval, K Spider for Kreation — kspider221206@gmail.com</p>`,
+terms:`<h3>Terms of Use / ઉપયોગની શરતો</h3><p><b>Eligibility:</b> you must be legally eligible to marry (women 18+, men 21+) and provide true information about yourself or the person you register.</p><p><b>Not allowed:</b> fake or duplicate profiles, impersonation, harassment, commercial solicitation or advertising, scraping data, and sharing another member's contact details.</p><p><b>No guarantee:</b> Brahmin Vivaah only helps members connect. We do not conduct background checks; verify family, job, income and character yourself before any decision. A "Verified" badge only means an admin reviewed submitted details.</p><p><b>Astrology:</b> Kundli and Milan results are computed automatically for guidance only and may differ from other software or a Jyotishi. Consult a qualified Jyotishi before decisions.</p><p><b>Moderation:</b> we may hide, block or delete profiles that break these terms or are reported.</p><p><b>Liability:</b> this free service is provided "as is"; to the extent allowed by law we are not liable for outcomes of any match or meeting.</p><p><b>Law:</b> governed by the laws of India. Terms may be updated; continued use means acceptance.</p>`};
+function hxLegal(k){let m=document.getElementById('hx_legal');if(!m){m=document.createElement('div');m.id='hx_legal';m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:14px';m.onclick=e=>{if(e.target===m)m.remove();};document.body.appendChild(m);}
+ m.innerHTML='<div style="background:#fff;color:#222;max-width:640px;max-height:85vh;overflow:auto;border-radius:12px;padding:18px;font-size:13.5px;line-height:1.6">'+HXL[k]+'<div style="text-align:center;margin-top:10px"><button class="btn btn-primary" onclick="document.getElementById(\'hx_legal\').remove()">Close</button></div></div>';}
+const _cd3=window.bbCollectData;window.bbCollectData=function(){const d=_cd3();d.f_consent=document.getElementById('hx_consent').checked?'v1 '+new Date().toISOString().slice(0,10):'';return d;};
+const _fd3=window.bbFillData;window.bbFillData=function(d){_fd3(d);if(d&&d.f_consent)document.getElementById('hx_consent').checked=true;};
+const _sd3=window.bbSaveDraft;window.bbSaveDraft=async function(){if(!document.getElementById('hx_consent').checked){alert('Please accept the Privacy Policy & Terms (checkbox in the Contact step) before saving.\nસેવ કરતા પહેલાં ગોપનીયતા નીતિ અને શરતો સ્વીકારો.');return;}return _sd3.apply(this,arguments);};
 
 </script>
 <script src="/ks-ads.js"></script>
