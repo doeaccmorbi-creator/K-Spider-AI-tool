@@ -300,6 +300,10 @@ input[name="ai-video-style"]:checked+.vstyle-chip,input[name="ai-video-sound-pro
         <span class="ic">💍</span> Brahmin Vivaah
         <span class="nbadge red" id="vv-badge" style="display:none">0</span>
       </a>
+      <a class="ni" id="n-jain-only" onclick="show('jain-only',this)" href="#">
+        <span class="ic">🪷</span> Jain Vivaah
+        <span class="nbadge red" id="jv-badge" style="display:none">0</span>
+      </a>
       <a class="ni" id="n-dsa-admin" onclick="show('dsa-admin',this)" href="#">
         <span class="ic">🩺</span> DSA Admin
         <span class="nbadge red" id="dsa-doubts-badge" style="display:none">0</span>
@@ -2128,7 +2132,7 @@ input[name="ai-video-style"]:checked+.vstyle-chip,input[name="ai-video-sound-pro
 <label style="display:flex;align-items:center;gap:5px;font-size:.75rem;cursor:pointer;background:var(--bg3);padding:4px 10px;border-radius:20px;border:1px solid rgba(255,255,255,.08)"><input type="checkbox" value="health-checker"> 🏥 Health Symptom Checker</label>
 <label style="display:flex;align-items:center;gap:5px;font-size:.75rem;cursor:pointer;background:var(--bg3);padding:4px 10px;border-radius:20px;border:1px solid rgba(255,255,255,.08)"><input type="checkbox" value="contract-gen"> ⚖️ Legal Contract Generator</label>
 <label style="display:flex;align-items:center;gap:5px;font-size:.75rem;cursor:pointer;background:var(--bg3);padding:4px 10px;border-radius:20px;border:1px solid rgba(255,255,255,.08)"><input type="checkbox" value="brahmin-vivaah"> 💍 Brahmin Vivaah</label>
-<label style="display:flex;align-items:center;gap:5px;font-size:.75rem;cursor:pointer;background:var(--bg3);padding:4px 10px;border-radius:20px;border:1px solid rgba(255,255,255,.08)"><input type="checkbox" value="brahminconnect"> 🔗 BrahminConnect</label>
+<label style="display:flex;align-items:center;gap:5px;font-size:.75rem;cursor:pointer;background:var(--bg3);padding:4px 10px;border-radius:20px;border:1px solid rgba(255,255,255,.08)"><input type="checkbox" value="brahminconnect"> 🔗 BrahminConnect</label><label style="display:flex;align-items:center;gap:5px;font-size:.75rem;cursor:pointer;background:var(--bg3);padding:4px 10px;border-radius:20px;border:1px solid rgba(255,255,255,.08)"><input type="checkbox" value="jain-vivaah"> 🪷 Jain Vivaah</label>
               </div>
             </div>
 
@@ -2246,6 +2250,7 @@ input[name="ai-video-style"]:checked+.vstyle-chip,input[name="ai-video-sound-pro
                 <option value="tool-contract-gen">⚖️ Legal Contract Generator</option>
                 <option value="tool-brahmin-vivaah">💍 Brahmin Vivaah</option>
                 <option value="tool-brahminconnect">🔗 BrahminConnect</option>
+                <option value="tool-jain-vivaah">🪷 Jain Vivaah</option>
               </optgroup>
             </select>
             <select class="fi" id="ads-filter-status" style="font-size:.73rem;padding:4px 8px;height:auto;width:auto" onchange="loadAds()">
@@ -2642,6 +2647,70 @@ input[name="ai-video-style"]:checked+.vstyle-chip,input[name="ai-video-sound-pro
         </table>
       </div>
     </div><!-- /panel-vivaah-only -->
+
+    <!-- ══ JAIN VIVAAH MANAGER (clone of the standalone matrimony manager, Jain collections only) ══ -->
+    <div class="panel" id="panel-jain-only">
+      <div id="jv-detail-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);overflow-y:auto">
+        <div style="max-width:680px;margin:30px auto;background:var(--bg2);border:1px solid var(--br2);border-radius:16px;overflow:hidden">
+          <div style="padding:16px 20px;background:var(--bg3);display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--br)">
+            <div style="font-weight:700;font-size:.95rem">👤 Full Profile Details</div>
+            <button onclick="jvCloseDetail()" style="background:none;border:none;color:var(--t3);font-size:1.2rem;cursor:pointer">✕</button>
+          </div>
+          <div style="padding:20px;max-height:70vh;overflow-y:auto" id="jv-detail-body">Loading…</div>
+          <div style="padding:14px 20px;background:var(--bg3);border-top:1px solid var(--br);display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-sm btn-gh" id="jv-detail-vis-btn" onclick="jvDetailToggleVisibility()">🔒 Toggle Publish</button>
+            <button class="btn btn-sm" style="background:var(--red);color:#fff" id="jv-detail-del-btn" onclick="jvDetailDelete()">🗑 Delete Profile</button>
+            <button class="btn btn-sm btn-gh" onclick="jvCloseDetail()" style="margin-left:auto">Close</button>
+          </div>
+        </div>
+      </div>
+      <div style="padding:16px 20px 12px;border-bottom:1px solid var(--br);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+        <div>
+          <div style="font-size:1rem;font-weight:700;color:var(--t1)">🪷 Jain Vivaah — Matrimony Tool Manager</div>
+          <div style="font-size:.78rem;color:var(--t3);margin-top:3px">Dedicated to tools/jain-vivaah.html — reads only Jain collections (jainBiodata, jain_interests, jain_reports, jain_successStories)</div>
+        </div>
+        <button class="btn btn-g btn-sm" onclick="jvLoad(jvTab)">🔄 Refresh</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;padding:16px">
+        <div style="background:var(--bg2);border-radius:10px;padding:14px;text-align:center">
+          <div style="font-size:1.6rem;font-weight:800;color:#2563eb" id="jv-stat-total">—</div>
+          <div style="font-size:.72rem;color:var(--t3)">Total Biodatas</div>
+        </div>
+        <div style="background:var(--bg2);border-radius:10px;padding:14px;text-align:center">
+          <div style="font-size:1.6rem;font-weight:800;color:#16a34a" id="jv-stat-public">—</div>
+          <div style="font-size:.72rem;color:var(--t3)">Published (Public)</div>
+        </div>
+        <div style="background:var(--bg2);border-radius:10px;padding:14px;text-align:center">
+          <div style="font-size:1.6rem;font-weight:800;color:#f59e0b" id="jv-stat-reports">—</div>
+          <div style="font-size:.72rem;color:var(--t3)">Pending Reports</div>
+        </div>
+        <div style="background:var(--bg2);border-radius:10px;padding:14px;text-align:center">
+          <div style="font-size:1.6rem;font-weight:800;color:#ec4899" id="jv-stat-stories">—</div>
+          <div style="font-size:.72rem;color:var(--t3)">Stories Awaiting Approval</div>
+        </div>
+        <div style="background:var(--bg2);border-radius:10px;padding:14px;text-align:center">
+          <div style="font-size:1.6rem;font-weight:800;color:#7c3aed" id="jv-stat-interests">—</div>
+          <div style="font-size:.72rem;color:var(--t3)">Interests Sent</div>
+        </div>
+      </div>
+      <div style="padding:0 16px 12px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-sm" style="background:#2563eb;color:#fff" id="jv-tab-profiles" onclick="jvLoad('profiles')">👤 Profiles</button>
+        <button class="btn btn-sm btn-gh" id="jv-tab-reports" onclick="jvLoad('reports')">🚩 Reports</button>
+        <button class="btn btn-sm btn-gh" id="jv-tab-stories" onclick="jvLoad('stories')">💕 Success Stories</button>
+        <input type="text" id="jv-search" placeholder="🔍 Search by name/email/city..."
+               style="padding:6px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg2);color:var(--t1);font-size:.8rem;flex:1;min-width:200px"
+               oninput="jvFilterProfiles()">
+      </div>
+      <div id="jv-diag" style="margin:0 16px 10px;padding:10px 14px;border-radius:8px;background:rgba(37,99,235,.08);border:1px solid rgba(37,99,235,.25);font-size:.75rem;color:var(--t2);display:none"></div>
+      <div style="overflow-x:auto;padding:0 16px 16px" id="jv-table-wrap">
+        <table style="width:100%;border-collapse:collapse;font-size:.82rem">
+          <thead id="jv-table-head"></thead>
+          <tbody id="jv-table-body">
+            <tr><td style="text-align:center;padding:32px;color:var(--t3)">Click "Profiles" above (or reload the page) to load data.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div><!-- /panel-jain-only -->
 
     <!-- ══════════════════════════════════════════════════════
          DSA ADMIN — Dr. Shreyansh Academy, fully managed here
@@ -4094,7 +4163,8 @@ var TOOLS = [
   {id:'kspider-doctor-ai-v3',   name:'K Spider Doctor AI v3',       icon:'🏥',cat:'health',   status:'live',       plan:'premium'},
   {id:'gujarat-govt-form-assistant', name:'Gujarat Govt Form Assistant',icon:'📋',cat:'education',status:'live',  plan:'free'},
   {id:'brahmin-vivaah',         name:'Brahmin Vivaah',              icon:'💍',cat:'social',   status:'live',       plan:'free'},
-  {id:'brahminconnect',         name:'BrahminConnect',              icon:'🔗',cat:'social',   status:'live',       plan:'free'}
+  {id:'brahminconnect',         name:'BrahminConnect',              icon:'🔗',cat:'social',   status:'live',       plan:'free'},
+  {id:'jain-vivaah',            name:'Jain Vivaah',                 icon:'🪷',cat:'social',   status:'live',       plan:'free'}
 ];
 
 function doLogin() {
@@ -4288,7 +4358,7 @@ function show(name, el) {
   if (panel) panel.classList.add('on');
   document.querySelectorAll('.ni').forEach(function(n){ n.classList.remove('on'); });
   if (el) el.classList.add('on');
-  var titles = {dash:'📊 Dashboard',users:'👥 Users',access:'🔐 Access Control',pay:'💳 Payments',franchise:'🏢 Franchise',tools:'🔧 Tools',reminders:'🔔 Reminders',pricing:'💰 Pricing Settings',analytics:'📊 Analytics',blog:'📢 Announcements',ads:'📢 Ads Manager','adv-requests':'📬 Advertiser Requests','rto-agents':'🚗 RTO Agents',apikeys:'🔑 API Keys Manager','wa-referrals':'🔗 WA Promo Links Approval','brahminconnect':'🔗 BrahminConnect Manager','vivaah-only':'💍 Brahmin Vivaah Manager','dsa-admin':'🩺 DSA Admin','doctorai':'👨‍⚕️ K Spider Doctor AI — Doctor Approvals'};
+  var titles = {dash:'📊 Dashboard',users:'👥 Users',access:'🔐 Access Control',pay:'💳 Payments',franchise:'🏢 Franchise',tools:'🔧 Tools',reminders:'🔔 Reminders',pricing:'💰 Pricing Settings',analytics:'📊 Analytics',blog:'📢 Announcements',ads:'📢 Ads Manager','adv-requests':'📬 Advertiser Requests','rto-agents':'🚗 RTO Agents',apikeys:'🔑 API Keys Manager','wa-referrals':'🔗 WA Promo Links Approval','brahminconnect':'🔗 BrahminConnect Manager','vivaah-only':'💍 Brahmin Vivaah Manager','jain-only':'🪷 Jain Vivaah Manager','dsa-admin':'🩺 DSA Admin','doctorai':'👨‍⚕️ K Spider Doctor AI — Doctor Approvals'};
   document.getElementById('page-title').textContent = titles[name]||name;
   if (name==='users')       loadUsers();
   if (name==='access')      loadAccess();
@@ -4308,6 +4378,7 @@ function show(name, el) {
   if (name==='rto-agents')  { loadAgentRequests(); autoMarkExpired(); }
   if (name==='brahminconnect') { try{ loadBrahminVivaah('profiles'); }catch(e){ console.error('[BrahminConnect]', e); alert('BrahminConnect panel failed to start: ' + e.message + '\n\n(Check the browser console for the full error — this alert means the section never even started loading.)'); } }
   if (name==='vivaah-only') { try{ vvLoad('profiles'); }catch(e){ console.error('[Brahmin Vivaah]', e); alert('Brahmin Vivaah panel failed to start: ' + e.message + '\n\n(Check the browser console for the full error — this alert means the section never even started loading.)'); } }
+  if (name==='jain-only') { try{ jvLoad('profiles'); }catch(e){ console.error('[Jain Vivaah]', e); alert('Jain Vivaah panel failed to start: ' + e.message); } }
   if (name==='dsa-admin')      { if (_dsaSignedIn) dsaRefreshAll(); }
   if (name==='doctorai')      { loadDoctorAI(); docaiRequestNotifyPermission(); }
   closeMobMenu(); // Close sidebar on mobile after nav click
@@ -4902,6 +4973,7 @@ function initAll() {
   checkExpiringAlert();
   checkBrahminVivaahAlerts();
   vvCheckAlerts();
+  try{ jvCheckAlerts(); }catch(e){}
   docaiRefreshBadge();   // Doctor AI: show pending-approval count on the sidebar
 }
 
@@ -10100,6 +10172,343 @@ function vvDetailDelete() {
     vvProfiles.forEach(function(p){rows.push([p._id,pid(p._id),p.f_name,p.email,p.f_gender,p.f_city,p.f_subcaste==='other'?p.f_subcaste_other:p.f_subcaste,p.visibility,p.adminVerified===true?'yes':'no',p.f_consent||'',p.f_milan_ok||'']);});
     var csv=rows.map(function(r){return r.map(function(v){v=String(v==null?'':v);if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';}).join(',');}).join('\r\n');
     var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='brahmin-vivaah-profiles.csv';a.click();
+  };
+})();
+
+/* ===== JAIN VIVAAH MANAGER (jv*) — Jain collections only ===== */
+// STANDALONE BRAHMIN VIVAAH MODULE (jv*) — fully independent of the
+// BrahminConnect module above (bv*), which as of this file reads its own
+// separate bcBiodata/bc_reports/bcSuccessStories/bcInterests collections
+// for a broader future platform. This module reads the collections the
+// ACTUAL LIVE tool (tools/jain-vivaah.html) really writes to:
+// jainBiodata, interests, brahmin_reports, successStories — so real
+// member data always shows up here, independent of whatever state
+// BrahminConnect's own data model is in. Own DOM ids, own functions
+// (jv* prefix), zero shared state with bv* — cannot collide.
+// Every fetch has an explicit timeout + visible diagnostic banner so
+// "stuck on Loading…" can never happen silently — worst case you get a
+// clear message telling you exactly what failed.
+// ══════════════════════════════════════════════════════════════
+var jvTab = 'profiles';
+var jvProfiles = [], jvReports = [], jvStories = [];
+var jvDetailId = null;
+
+function jvDiag(msg, isError) {
+  var el = document.getElementById('jv-diag');
+  if (!el) return;
+  if (!msg) { el.style.display = 'none'; return; }
+  el.style.display = 'block';
+  el.style.background = isError ? 'rgba(220,38,38,.10)' : 'rgba(37,99,235,.08)';
+  el.style.borderColor = isError ? 'rgba(220,38,38,.35)' : 'rgba(37,99,235,.25)';
+  el.style.color = isError ? '#dc2626' : 'var(--t2)';
+  el.innerHTML = msg;
+}
+
+function jvWithTimeout(promise, label, ms) {
+  return new Promise(function(resolve, reject) {
+    var done = false;
+    var t = setTimeout(function(){
+      if (!done) { done = true; reject(new Error(label + ' timed out after ' + (ms/1000) + 's — check your internet connection or Firestore rules.')); }
+    }, ms || 12000);
+    promise.then(function(v){ if(!done){ done=true; clearTimeout(t); resolve(v); } })
+           .catch(function(e){ if(!done){ done=true; clearTimeout(t); reject(e); } });
+  });
+}
+
+function jvCheckAlerts() {
+  if (!db) return;
+  db.collection('jain_reports').where('status','==','pending').get().then(function(snap){
+    var n = snap.size;
+    db.collection('jain_successStories').where('approved','==', false).get().then(function(snap2){
+      var total = n + snap2.size;
+      var badge = document.getElementById('jv-badge');
+      if (badge) { badge.textContent = total; badge.style.display = total > 0 ? 'inline-block' : 'none'; }
+    }).catch(function(){});
+  }).catch(function(e){ console.warn('[Jain Vivaah] alert check failed:', e.message); });
+}
+
+// Backup click listeners for the two matrimony nav items, in addition to
+// their inline onclick="show(...)" — if the inline handler is ever
+// prevented from firing for any reason, this still triggers the load.
+// Harmless if both fire (data reload is idempotent).
+document.addEventListener('DOMContentLoaded', function(){
+  var bcNav = document.getElementById('n-brahminconnect');
+  var jvNav = document.getElementById('n-jain-only');
+  if (bcNav) bcNav.addEventListener('click', function(){ setTimeout(function(){ try{ loadBrahminVivaah('profiles'); }catch(e){ console.error('[BrahminConnect backup trigger]', e); } }, 50); });
+  if (jvNav) jvNav.addEventListener('click', function(){ setTimeout(function(){ try{ jvLoad('profiles'); }catch(e){ console.error('[Jain Vivaah backup trigger]', e); } }, 50); });
+});
+
+function jvLoad(tab) {
+  jvTab = tab || 'profiles';
+  jvDiag('');
+  ['profiles','reports','stories'].forEach(function(t){
+    var b = document.getElementById('jv-tab-'+t);
+    if (b) { b.className = 'btn btn-sm ' + (t===jvTab ? '' : 'btn-gh'); b.style.cssText = (t===jvTab ? 'background:#2563eb;color:#fff' : ''); }
+  });
+  var body = document.getElementById('jv-table-body');
+  body.innerHTML = '<tr><td style="text-align:center;padding:32px;color:var(--t3)">Loading…</td></tr>';
+
+  if (typeof firebase === 'undefined' || !firebase.apps || !firebase.apps.length) {
+    jvDiag('⚠️ Firebase SDK has not initialised on this admin page yet. Try refreshing.', true);
+    body.innerHTML = '<tr><td style="text-align:center;padding:28px;color:var(--red)">Firebase not ready.</td></tr>';
+    return;
+  }
+  if (!db) {
+    jvDiag('⚠️ Firestore (var db) is not connected on this admin page.', true);
+    body.innerHTML = '<tr><td style="text-align:center;padding:28px;color:var(--red)">Firestore not connected.</td></tr>';
+    return;
+  }
+
+  jvWithTimeout(db.collection('jainBiodata').get(), 'Loading biodatas', 12000).then(function(snap){
+    jvProfiles = []; snap.forEach(function(d){ jvProfiles.push(Object.assign({_id:d.id}, d.data())); });
+    var pub = jvProfiles.filter(function(p){ return p.visibility==='public'; }).length;
+    document.getElementById('jv-stat-total').textContent = jvProfiles.length;
+    document.getElementById('jv-stat-public').textContent = pub;
+    if (jvProfiles.length === 0) {
+      jvDiag('ℹ️ Connected fine — the jainBiodata collection genuinely has 0 documents right now. Ask a user to open tools/jain-vivaah.html, fill "My Biodata", and press "Save Draft" once — it should appear here immediately after.', false);
+    } else {
+      jvDiag('');
+    }
+    if (jvTab === 'profiles') jvFilterProfiles();
+  }).catch(function(e){
+    console.error('[Jain Vivaah]', e);
+    var hint = '';
+    if (String(e.message||'').toLowerCase().indexOf('permission') !== -1) {
+      hint = ' This is a Firestore Rules issue — confirm the deployed rules actually have a match block for /jainBiodata with public read (allow read: if true).';
+    } else if (String(e.message||'').toLowerCase().indexOf('timed out') !== -1) {
+      hint = ' The request never came back at all — check your internet connection, or that this admin page and the tool are on the same Firebase project (kspideraimain).';
+    }
+    jvDiag('❌ ' + e.message + hint, true);
+    if (jvTab === 'profiles') body.innerHTML = '<tr><td style="text-align:center;padding:24px;color:var(--red)">Error loading biodatas — see the box above for details.</td></tr>';
+  });
+
+  db.collection('jain_interests').get().then(function(snap){ var el=document.getElementById('jv-stat-interests'); if(el) el.textContent = snap.size; }).catch(function(){});
+
+  if (jvTab === 'reports') {
+    jvWithTimeout(db.collection('jain_reports').orderBy('createdAt','desc').limit(200).get(), 'Loading reports', 12000).then(function(snap){
+      jvReports = []; snap.forEach(function(d){ jvReports.push(Object.assign({_id:d.id}, d.data())); });
+      document.getElementById('jv-stat-reports').textContent = jvReports.filter(function(r){ return r.status==='pending'; }).length;
+      jvRenderReports(jvReports);
+    }).catch(function(e){ jvDiag('❌ ' + e.message, true); body.innerHTML = '<tr><td style="text-align:center;padding:24px;color:var(--red)">Error — see box above.</td></tr>'; });
+  }
+  if (jvTab === 'stories') {
+    jvWithTimeout(db.collection('jain_successStories').orderBy('createdAt','desc').limit(200).get(), 'Loading success stories', 12000).then(function(snap){
+      jvStories = []; snap.forEach(function(d){ jvStories.push(Object.assign({_id:d.id}, d.data())); });
+      document.getElementById('jv-stat-stories').textContent = jvStories.filter(function(s){ return !s.approved; }).length;
+      jvRenderStories(jvStories);
+    }).catch(function(e){ jvDiag('❌ ' + e.message, true); body.innerHTML = '<tr><td style="text-align:center;padding:24px;color:var(--red)">Error — see box above.</td></tr>'; });
+  }
+  jvCheckAlerts();
+}
+
+function jvFilterProfiles() {
+  var q = (document.getElementById('jv-search').value || '').toLowerCase().trim();
+  if (jvTab !== 'profiles') return;
+  var list = jvProfiles;
+  if (q) {
+    list = list.filter(function(p){
+      return (p.f_name||'').toLowerCase().includes(q) || (p.email||'').toLowerCase().includes(q) || (p.f_city||'').toLowerCase().includes(q);
+    });
+  }
+  jvRenderProfiles(list);
+}
+
+function jvRenderProfiles(list) {
+  document.getElementById('jv-table-head').innerHTML =
+    '<tr style="border-bottom:2px solid var(--br)"><th style="text-align:left;padding:8px">Photo</th><th style="text-align:left;padding:8px">Name</th><th style="text-align:left;padding:8px">Sub-Caste</th><th style="text-align:left;padding:8px">City</th><th style="text-align:left;padding:8px">Email</th><th style="text-align:left;padding:8px">Status</th><th style="text-align:left;padding:8px">Updated</th><th style="text-align:left;padding:8px">Actions</th></tr>';
+  if (!list.length) { document.getElementById('jv-table-body').innerHTML = '<tr><td colspan="8" style="text-align:center;padding:28px;color:var(--t3)">No biodatas match.</td></tr>'; return; }
+  document.getElementById('jv-table-body').innerHTML = list.map(function(p){
+    var sub = p.f_subcaste==='other' ? p.f_subcaste_other : p.f_subcaste;
+    var updated = p.updatedAt && p.updatedAt.toDate ? p.updatedAt.toDate().toLocaleDateString() : '—';
+    return '<tr style="border-bottom:1px solid var(--br);cursor:pointer" onclick="jvViewProfile(\''+p._id+'\')">' +
+      '<td style="padding:8px" onclick="event.stopPropagation()"><img src="'+bvEsc(p.photo||'')+'" style="width:36px;height:44px;object-fit:cover;border-radius:4px;background:var(--bg2)" onerror="this.style.visibility=\'hidden\'"></td>' +
+      '<td style="padding:8px;font-weight:600">'+bvEsc(p.f_name||'—')+'</td>' +
+      '<td style="padding:8px">'+bvEsc((p.f_sect?p.f_sect+' · ':'')+(sub||'—'))+'</td>' +
+      '<td style="padding:8px">'+bvEsc(p.f_city||'—')+'</td>' +
+      '<td style="padding:8px;font-size:.75rem;color:var(--t3)">'+bvEsc(p.email||'—')+'</td>' +
+      '<td style="padding:8px"><span style="padding:2px 8px;border-radius:8px;font-size:.7rem;font-weight:700;background:'+(p.visibility==='public'?'rgba(22,163,74,.15);color:#16a34a':'rgba(148,163,184,.15);color:var(--t3)')+'">'+(p.visibility==='public'?'Public':'Private')+'</span></td>' +
+      '<td style="padding:8px;font-size:.75rem;color:var(--t3)">'+updated+'</td>' +
+      '<td style="padding:8px;white-space:nowrap" onclick="event.stopPropagation()">' +
+        '<button class="btn btn-sm btn-gh" onclick="jvViewProfile(\''+p._id+'\')">👁 Full Details</button> ' +
+        '<button class="btn btn-sm btn-gh" onclick="jvToggleVisibility(\''+p._id+'\',\''+(p.visibility==='public'?'private':'public')+'\')">'+(p.visibility==='public'?'🔒 Unpublish':'✅ Publish')+'</button> ' +
+        '<button class="btn btn-sm" style="background:var(--red);color:#fff" onclick="jvDeleteProfile(\''+p._id+'\')">🗑 Delete</button>' +
+      '</td></tr>';
+  }).join('');
+}
+
+function jvRenderReports(list) {
+  document.getElementById('jv-table-head').innerHTML =
+    '<tr style="border-bottom:2px solid var(--br)"><th style="text-align:left;padding:8px">Reported Profile</th><th style="text-align:left;padding:8px">Reported By</th><th style="text-align:left;padding:8px">Reason</th><th style="text-align:left;padding:8px">Status</th><th style="text-align:left;padding:8px">Actions</th></tr>';
+  if (!list.length) { document.getElementById('jv-table-body').innerHTML = '<tr><td colspan="5" style="text-align:center;padding:28px;color:var(--t3)">No reports.</td></tr>'; return; }
+  document.getElementById('jv-table-body').innerHTML = list.map(function(r){
+    return '<tr style="border-bottom:1px solid var(--br)">' +
+      '<td style="padding:8px"><a onclick="jvViewProfile(\''+r.reportedUid+'\')" style="cursor:pointer;color:#2563eb;text-decoration:underline">'+bvEsc(r.reportedUid)+'</a></td>' +
+      '<td style="padding:8px;font-size:.75rem">'+bvEsc(r.reporterEmail||r.reporterUid)+'</td>' +
+      '<td style="padding:8px;max-width:260px">'+bvEsc(r.reason||'—')+'</td>' +
+      '<td style="padding:8px">'+bvEsc(r.status||'pending')+'</td>' +
+      '<td style="padding:8px;white-space:nowrap">' +
+        (r.status==='pending' ?
+          '<button class="btn btn-sm" style="background:var(--red);color:#fff" onclick="jvDeleteProfile(\''+r.reportedUid+'\');jvResolveReport(\''+r._id+'\',\'action_taken\')">🗑 Remove Profile</button> ' +
+          '<button class="btn btn-sm btn-gh" onclick="jvResolveReport(\''+r._id+'\',\'dismissed\')">✔ Dismiss</button>'
+          : '<span style="color:var(--t3);font-size:.75rem">Resolved: '+bvEsc(r.status)+'</span>') +
+      '</td></tr>';
+  }).join('');
+}
+
+function jvRenderStories(list) {
+  document.getElementById('jv-table-head').innerHTML =
+    '<tr style="border-bottom:2px solid var(--br)"><th style="text-align:left;padding:8px">Names</th><th style="text-align:left;padding:8px">Story</th><th style="text-align:left;padding:8px">Submitted By</th><th style="text-align:left;padding:8px">Status</th><th style="text-align:left;padding:8px">Actions</th></tr>';
+  if (!list.length) { document.getElementById('jv-table-body').innerHTML = '<tr><td colspan="5" style="text-align:center;padding:28px;color:var(--t3)">No success stories submitted yet.</td></tr>'; return; }
+  document.getElementById('jv-table-body').innerHTML = list.map(function(s){
+    return '<tr style="border-bottom:1px solid var(--br)">' +
+      '<td style="padding:8px;font-weight:600">'+bvEsc(s.names||'—')+'</td>' +
+      '<td style="padding:8px;max-width:320px">'+bvEsc(s.story||'—')+'</td>' +
+      '<td style="padding:8px;font-size:.75rem;color:var(--t3)">'+bvEsc(s.submittedEmail||s.submittedBy||'—')+'</td>' +
+      '<td style="padding:8px">'+(s.approved ? '<span style="color:#16a34a;font-weight:700">✅ Live</span>' : '<span style="color:#f59e0b;font-weight:700">⏳ Pending</span>')+'</td>' +
+      '<td style="padding:8px;white-space:nowrap">' +
+        (!s.approved ? '<button class="btn btn-sm btn-g" onclick="jvApproveStory(\''+s._id+'\')">✅ Approve</button> ' : '') +
+        '<button class="btn btn-sm" style="background:var(--red);color:#fff" onclick="jvDeleteStory(\''+s._id+'\')">🗑 Delete</button>' +
+      '</td></tr>';
+  }).join('');
+}
+
+function jvToggleVisibility(id, newVis) {
+  db.collection('jainBiodata').doc(id).update({ visibility: newVis }).then(function(){ jvLoad('profiles'); }).catch(function(e){ alert('Failed: '+e.message); });
+}
+function jvDeleteProfile(id) {
+  if (!confirm('Delete this biodata permanently? This cannot be undone.')) return;
+  db.collection('jainBiodata').doc(id).collection('jain_private').doc('contact').delete().catch(function(){});
+  db.collection('jainBiodata').doc(id).delete().then(function(){ jvLoad(jvTab); }).catch(function(e){ alert('Failed: '+e.message); });
+}
+function jvResolveReport(id, status) {
+  db.collection('jain_reports').doc(id).update({ status: status, resolvedAt: firebase.firestore.FieldValue.serverTimestamp() })
+    .then(function(){ jvLoad('reports'); }).catch(function(e){ alert('Failed: '+e.message); });
+}
+function jvApproveStory(id) {
+  db.collection('jain_successStories').doc(id).update({ approved: true }).then(function(){ jvLoad('stories'); }).catch(function(e){ alert('Failed: '+e.message); });
+}
+function jvDeleteStory(id) {
+  if (!confirm('Delete this success story?')) return;
+  db.collection('jain_successStories').doc(id).delete().then(function(){ jvLoad('stories'); }).catch(function(e){ alert('Failed: '+e.message); });
+}
+
+function jvViewProfile(id) {
+  jvDetailId = id;
+  var modal = document.getElementById('jv-detail-modal');
+  var body = document.getElementById('jv-detail-body');
+  modal.style.display = 'block';
+  body.innerHTML = 'Loading…';
+  Promise.all([
+    db.collection('jainBiodata').doc(id).get(),
+    db.collection('jainBiodata').doc(id).collection('jain_private').doc('contact').get().catch(function(){ return null; }),
+    db.collection('jain_interests').where('fromUid','==',id).get().catch(function(){ return {size:0}; }),
+    db.collection('jain_interests').where('toUid','==',id).get().catch(function(){ return {size:0}; })
+  ]).then(function(res){
+    var snap = res[0], csnap = res[1], sentSnap = res[2], recvSnap = res[3];
+    if (!snap.exists) { body.innerHTML = '<div style="text-align:center;color:var(--t3);padding:20px">Profile not found (may have been deleted).</div>'; return; }
+    var p = snap.data();
+    var c = (csnap && csnap.exists) ? csnap.data() : {};
+    var sub = p.f_subcaste==='other' ? p.f_subcaste_other : p.f_subcaste;
+    var updated = p.updatedAt && p.updatedAt.toDate ? p.updatedAt.toDate().toLocaleString() : '—';
+
+    function sec(title, rows) {
+      var html = rows.filter(function(r){ return r[1]; }).map(function(r){
+        return '<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--br);font-size:.82rem">' +
+          '<span style="color:var(--t3)">'+r[0]+'</span><span style="font-weight:600;text-align:right;max-width:60%">'+bvEsc(r[1])+'</span></div>';
+      }).join('');
+      if (!html) return '';
+      return '<div style="margin-bottom:14px"><div style="font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#a855f7;margin-bottom:6px">'+title+'</div>'+html+'</div>';
+    }
+
+    body.innerHTML =
+      '<div style="display:flex;gap:14px;align-items:flex-start;margin-bottom:16px">' +
+        '<img src="'+bvEsc(p.photo||'')+'" style="width:80px;height:100px;object-fit:cover;border-radius:8px;background:var(--bg3);border:2px solid #a855f7" onerror="this.style.visibility=\'hidden\'">' +
+        '<div><div style="font-size:1.1rem;font-weight:800">'+bvEsc(p.f_name||'Unnamed')+'</div>' +
+        '<div style="font-size:.78rem;color:var(--t3)">'+bvEsc(sub||'')+' · Member ID: '+bvEsc(id)+'</div>' +
+        '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' +
+          '<span style="padding:2px 8px;border-radius:8px;font-size:.68rem;font-weight:700;background:'+(p.visibility==='public'?'rgba(22,163,74,.15);color:#16a34a':'rgba(148,163,184,.15);color:var(--t3)')+'">'+(p.visibility==='public'?'Published':'Private draft')+'</span>' +
+          '<span style="padding:2px 8px;border-radius:8px;font-size:.68rem;font-weight:700;background:rgba(37,99,235,.15);color:#2563eb">📤 '+sentSnap.size+' interests sent</span>' +
+          '<span style="padding:2px 8px;border-radius:8px;font-size:.68rem;font-weight:700;background:rgba(236,72,153,.15);color:#ec4899">📥 '+recvSnap.size+' interests received</span>' +
+        '</div></div>' +
+      '</div>' +
+      sec('Account', [['Account Email', p.email], ['Last Updated', updated], ['Owner Auth ID', p.ownerAuthUid||'not set (never saved securely)']]) +
+      sec('Personal', [['Gender', p.f_gender], ['Date of Birth', p.f_dob], ['Time of Birth', p.f_tob], ['Place of Birth', p.f_pob], ['Height/Weight', p.f_height], ['Complexion', p.f_complexion], ['Diet', p.f_diet], ['Blood Group', p.f_blood], ['Mother Tongue', p.f_mothertongue], ['Smoking', p.f_smoking], ['Drinking', p.f_drinking], ['City', p.f_city], ['Marital Status', p.f_marital], ['Hobbies', p.f_hobbies]]) +
+      sec('Religious', [['Sect', p.f_sect], ['Gachchh/Panth', p.f_gachchh], ['Sangh/Mahajan', p.f_sangh], ['Jain Food', p.f_jfood], ['Dev-Darshan', p.f_darshan], ['Dharmik Level', p.f_dlevel], ['Aaradhana', p.f_aradhana], ['Navkar/Slogan', (p.f_navkar||'short')+' / '+(p.f_slogan||'')], ['Sub-Caste', sub], ['Gotra', p.f_gotra], ['Nakshatra', p.f_nakshatra], ['Rashi', p.f_rashi], ['Manglik', p.f_manglik], ['Kul Devta/Devi', p.f_kuldevta], ['Native Place', p.f_native]]) +
+      sec('Education & Career', [['Qualification Category', p.f_edu_level], ['Qualification', p.f_edu], ['College', p.f_college], ['Post-Graduation', p.f_pg], ['Medium', p.f_medium], ['Certifications', p.f_certs], ['10th %', p.f_10th], ['12th %', p.f_12th], ['Graduation Year', p.f_gradyear], ['Studied Abroad', p.f_abroad], ['Occupation', p.f_job], ['Company', p.f_company], ['Employment Type', p.f_emptype], ['Experience', p.f_experience], ['Income', p.f_income], ['Work Location', p.f_worklocation]]) +
+      sec('Family', [['Father', p.f_father], ['Father Occupation', p.f_father_occ], ['Mother', p.f_mother], ['Mother Occupation', p.f_mother_occ], ['Brothers', p.f_brothers], ['Sisters', p.f_sisters], ['Family Type', p.f_famtype], ['Family Status', p.f_famstatus], ['Family Income', p.f_famincome], ['House', p.f_house]]) +
+      sec('Partner Preferences', [['Pref. Sect', p.f_pref_sect], ['Pref. Jain Food', p.f_pref_jfood], ['Age Range', (p.f_pref_agemin||'?')+' - '+(p.f_pref_agemax||'?')], ['Sub-Caste', p.f_pref_subcaste], ['City', p.f_pref_city], ['Education', p.f_pref_edu], ['Diet', p.f_pref_diet], ['Manglik', p.f_pref_manglik]]) +
+      sec('🔒 Contact (admin-only view)', [['Mobile', c.f_mobile], ['WhatsApp', c.f_whatsapp], ['Contact Email', c.f_email], ['Address', c.f_address], ['Reference', c.f_reference]]);
+
+    var visBtn = document.getElementById('jv-detail-vis-btn');
+    visBtn.textContent = p.visibility==='public' ? '🔒 Unpublish' : '✅ Publish';
+    visBtn.dataset.newVis = p.visibility==='public' ? 'private' : 'public';
+  }).catch(function(e){ body.innerHTML = '<div style="color:var(--red);padding:20px">Error loading profile: '+e.message+'</div>'; });
+}
+function jvCloseDetail() { document.getElementById('jv-detail-modal').style.display = 'none'; jvDetailId = null; }
+function jvDetailToggleVisibility() {
+  if (!jvDetailId) return;
+  var newVis = document.getElementById('jv-detail-vis-btn').dataset.newVis || 'public';
+  jvToggleVisibility(jvDetailId, newVis);
+  jvCloseDetail();
+}
+function jvDetailDelete() {
+  if (!jvDetailId) return;
+  jvDeleteProfile(jvDetailId);
+  jvCloseDetail();
+}
+
+/* ===== BRAHMIN VIVAAH ADMIN v2 ADD-ONS (additive only — no existing function body was edited) =====
+   Adds: Verified badge toggle (adminVerified), consent / Kundli-Milan-permission visibility,
+   extra stat cards, extra filter, CSV export, horoscope + trust block in the detail modal. */
+(function(){
+  function pid(u){var n=0;for(var i=0;i<String(u).length;i++)n=(n*31+String(u).charCodeAt(i))>>>0;return 'JV-'+n.toString(36).toUpperCase().slice(0,6);}
+  var grid=document.querySelector('#panel-jain-only > div[style*="grid-template-columns"]');
+  function card(id,c,l){return '<div style="background:var(--bg2);border-radius:10px;padding:14px;text-align:center"><div style="font-size:1.6rem;font-weight:800;color:'+c+'" id="'+id+'">—</div><div style="font-size:.72rem;color:var(--t3)">'+l+'</div></div>';}
+  if(grid)grid.insertAdjacentHTML('beforeend',card('jv-stat-verified','#0ea5e9','Verified Profiles')+card('jv-stat-noconsent','#ef4444','No Consent Recorded')+card('jv-stat-milan','#14b8a6','Milan Permission ON')+card('jv-stat-dig','#f59e0b','Digambar')+card('jv-stat-shw','#3b82f6','Shwetambar'));
+  var s=document.getElementById('jv-search');
+  if(s)s.insertAdjacentHTML('afterend','<select id="jv-filter2" onchange="jvFilterProfiles()" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg2);color:var(--t1);font-size:.8rem"><option value="">All profiles</option><option value="pub">Published only</option><option value="ver">Verified</option><option value="unver">Not verified</option><option value="nocons">No consent</option><option value="milan">Milan permission ON</option></select> <button class="btn btn-sm btn-gh" onclick="jvExportCSV()">⬇ CSV</button>');
+  var _FP=jvFilterProfiles,_RP=jvRenderProfiles,_VP=jvViewProfile;
+  jvFilterProfiles=function(){
+    var all=jvProfiles,f=(document.getElementById('jv-filter2')||{}).value||'';
+    function set(id,v){var e=document.getElementById(id);if(e)e.textContent=v;}
+    set('jv-stat-verified',all.filter(function(p){return p.adminVerified===true;}).length);
+    set('jv-stat-noconsent',all.filter(function(p){return !p.f_consent;}).length);
+    set('jv-stat-dig',all.filter(function(p){return /^Digambar/.test(p.f_sect||'');}).length);set('jv-stat-shw',all.filter(function(p){return /^Shwetambar/.test(p.f_sect||'');}).length);set('jv-stat-milan',all.filter(function(p){return p.f_milan_ok==='yes';}).length);
+    if(f)jvProfiles=all.filter(function(p){return f==='pub'?p.visibility==='public':f==='ver'?p.adminVerified===true:f==='unver'?p.adminVerified!==true:f==='nocons'?!p.f_consent:p.f_milan_ok==='yes';});
+    try{_FP();}finally{jvProfiles=all;}
+  };
+  jvRenderProfiles=function(list){
+    _RP(list);var rows=document.querySelectorAll('#jv-table-body tr');
+    list.forEach(function(p,i){var r=rows[i];if(!r||!r.children[1])return;var b='';
+      if(p.adminVerified===true)b+=' <span title="Verified by admin" style="color:#0ea5e9">✔</span>';
+      if(!p.f_consent)b+=' <span title="No consent recorded" style="color:#ef4444">⚠</span>';
+      if(p.f_milan_ok==='yes')b+=' <span title="Kundli Milan permission ON">🔮</span>';
+      r.children[1].insertAdjacentHTML('beforeend',b);});
+  };
+  window.jvToggleVerify=function(id,cur){
+    if(!confirm((cur?'Remove the Verified badge from':'Mark as VERIFIED:')+' '+id+' ?'))return;
+    db.collection('jainBiodata').doc(id).update({adminVerified:!cur}).then(function(){jvLoad(jvTab);}).catch(function(e){alert('Failed: '+e.message);});
+  };
+  jvViewProfile=function(id){
+    _VP(id);
+    var vb=document.getElementById('jv-detail-vis-btn'),ft=vb&&vb.parentNode;
+    if(ft&&!document.getElementById('jv-detail-ver-btn'))ft.insertAdjacentHTML('afterbegin','<button class="btn btn-sm" id="jv-detail-ver-btn" style="background:#0ea5e9;color:#fff" onclick="jvToggleVerify(jvDetailId,this.dataset.cur===\'1\');jvCloseDetail();">🛡 Mark Verified</button>');
+    Promise.all([db.collection('jainBiodata').doc(id).get(),db.collection('jainBiodata').doc(id).collection('jain_private').doc('contact').get().catch(function(){return null;})]).then(function(r){
+      if(!r[0].exists)return;var p=r[0].data(),c=(r[1]&&r[1].exists)?r[1].data():{},ver=p.adminVerified===true;
+      var vbtn=document.getElementById('jv-detail-ver-btn');if(vbtn){vbtn.dataset.cur=ver?'1':'0';vbtn.textContent=ver?'✔ Remove Verified':'🛡 Mark Verified';}
+      function row(a,b){return '<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--br);font-size:.8rem"><span style="color:var(--t3)">'+a+'</span><b>'+bvEsc(b)+'</b></div>';}
+      var h='<div style="margin-top:6px;padding:12px;border:1px dashed #0ea5e9;border-radius:10px"><div style="font-size:.72rem;font-weight:800;color:#0ea5e9;margin-bottom:6px">TRUST &amp; PRIVACY</div>'+
+        row('Profile ID',pid(id))+row('Verified badge',ver?'Yes':'No')+row('Consent (Privacy + Terms)',p.f_consent||'NOT GIVEN')+row('Kundli Milan permission',p.f_milan_ok||'not set (off)')+row('Blur photos until accepted',p.f_blurphoto||'no');
+      if(c.f_horoscope&&/^data:image\//.test(c.f_horoscope))h+='<div style="margin-top:8px;font-size:.78rem;color:var(--t3)">Horoscope image (admin-only):</div><img src="'+c.f_horoscope+'" style="max-width:100%;border-radius:8px;margin-top:4px">';
+      h+='</div>';
+      (function put(n){var b=document.getElementById('jv-detail-body');if(b&&b.innerHTML.indexOf('Loading')!==0&&b.innerHTML.length>40){if(!b.querySelector('[data-jv2]'))b.insertAdjacentHTML('beforeend',h.replace('<div style="margin-top:6px','<div data-jv2="1" style="margin-top:6px'));}else if(n<24)setTimeout(function(){put(n+1);},250);})(0);
+    }).catch(function(){});
+  };
+  window.jvExportCSV=function(){
+    var rows=[['id','profile_id','name','email','gender','city','sect','jain_food','sangh','subcaste','visibility','verified','consent','milan_permission']];
+    jvProfiles.forEach(function(p){rows.push([p._id,pid(p._id),p.f_name,p.email,p.f_gender,p.f_city,p.f_sect||'',p.f_jfood||'',p.f_sangh||'',p.f_subcaste==='other'?p.f_subcaste_other:p.f_subcaste,p.visibility,p.adminVerified===true?'yes':'no',p.f_consent||'',p.f_milan_ok||'']);});
+    var csv=rows.map(function(r){return r.map(function(v){v=String(v==null?'':v);if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';}).join(',');}).join('\r\n');
+    var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='jain-vivaah-profiles.csv';a.click();
   };
 })();
 
