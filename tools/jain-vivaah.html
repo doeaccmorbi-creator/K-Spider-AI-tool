@@ -2732,7 +2732,7 @@ const _fd0=window.bbFillData;window.bbFillData=function(d){_fd0(d);if(!d)return;
 const _op0=window.bbOpenProfile;window.bbOpenProfile=async function(uid){await _op0(uid);try{const me=bvMe(),card=document.getElementById('viewCard');if(!card||!window.BV_DB)return;let id=0;for(const ch of uid)id=(id*31+ch.charCodeAt(0))>>>0;
  const sn=await BV_DB.collection('jainBiodata').doc(uid).get(),d=sn.exists?sn.data():{};let ok=!!(me&&me.key===uid);
  if(!ok&&me&&d.f_blurphoto==='yes'){const is=await BV_DB.collection('jain_interests').doc([me.key,uid].sort().join('_')).get();ok=is.exists&&is.data().status==='accepted';}
- card.insertAdjacentHTML('beforeend',`<div style="text-align:center;font-size:11px;color:var(--muted);margin-top:6px">Profile ID: BV-${id.toString(36).toUpperCase().slice(0,6)}${d.adminVerified===true?' · <b style="color:var(--ok)">✔ Verified by K Spider</b>':''}</div>`);
+ card.insertAdjacentHTML('beforeend',`<div style="text-align:center;font-size:11px;color:var(--muted);margin-top:6px">Profile ID: JV-${id.toString(36).toUpperCase().slice(0,6)}${d.adminVerified===true?' · <b style="color:var(--ok)">✔ Verified by K Spider</b>':''}</div>`);
  if(!ok&&d.f_blurphoto==='yes'){document.querySelectorAll('#viewCard .bd-photo,#galleryStrip img').forEach(i=>i.style.filter='blur(14px)');card.insertAdjacentHTML('beforeend','<div style="text-align:center;font-size:11px">🔒 Photo unlocks after interest is accepted</div>');}}catch(e){}};
 
 </script>
@@ -5071,7 +5071,7 @@ var qrcode = function() {
 
 </script>
 <script>
-/* ===== v6 ADD-ONS: income filter · profile QR + deep link (?p=BV-XXXXXX) ===== */
+/* ===== v6 ADD-ONS: income filter · profile QR + deep link (?p=JV-XXXXXX) ===== */
 function hxInc(s){s=String(s||'').toLowerCase().replace(/,/g,'').replace(/₹|rs\.?|inr/g,' ');const m=s.match(/(\d+(?:\.\d+)?)\s*(crores?|cr|lakhs?|lacs?|lpa|l|k|thousand)?/);if(!m)return null;let v=+m[1];const u=m[2]||'';let L;
  if(/^(cr|crore)/.test(u))L=v*100;else if(/^(lakh|lac|lpa|l)/.test(u))L=v;else if(/^(k|thousand)/.test(u))L=v/100;else if(v>=1000)L=v/100000;else if(v<100)L=v;else return null;
  if(/month|\bpm\b|p\.m|\/m\b|monthly|મહિન|मासिक/.test(s))L*=12;return L;}
@@ -5088,7 +5088,7 @@ function hxDlQR(uid){const a=document.createElement('a');a.href=URL.createObject
 const _op3=window.bbOpenProfile;window.bbOpenProfile=async function(uid){await _op3(uid);try{const c=document.getElementById('viewCard');if(c)c.insertAdjacentHTML('beforeend',hxQRBlock(uid,'Scan to open this profile'));}catch(e){}};
 const _sp2=window.bbShowPage;window.bbShowPage=function(n){const r=_sp2.apply(this,arguments);if(n==='dashboard'){try{const me=bvMe(),b=document.getElementById('hx_myqr');if(me&&me.key&&b)b.innerHTML=hxQRBlock(me.key,'My profile QR — share or print');}catch(e){}}return r;};
 /* deep link */
-(function(){const q=new URLSearchParams(location.search).get('p');if(q&&/^BV-[A-Z0-9]{1,7}$/.test(q))try{sessionStorage.setItem('jv_deeplink',q);}catch(e){}})();
+(function(){const q=new URLSearchParams(location.search).get('p');if(q&&/^JV-[A-Z0-9]{1,7}$/.test(q))try{sessionStorage.setItem('jv_deeplink',q);}catch(e){}})();
 async function hxOpenDeep(){let pid;try{pid=sessionStorage.getItem('jv_deeplink');}catch(e){}if(!pid)return true;if(!window.BV_DB||!window.bvMe||!bvMe())return false;
  try{let uid=null,sn=await BV_DB.collection('jainBiodata').where('f_pid','==',pid).limit(1).get();sn.forEach(d=>{uid=d.id;});
  if(!uid){sn=await BV_DB.collection('jainBiodata').limit(300).get();sn.forEach(d=>{if(!uid&&hxPid(d.id)===pid)uid=d.id;});}
