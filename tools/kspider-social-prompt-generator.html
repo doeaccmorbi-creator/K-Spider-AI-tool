@@ -2671,40 +2671,53 @@ async function loadSheet(url, preColTitle='', preColSub='', preColYear=''){
   showProgress(15);
   let text = '', success = false;
 
-  const proxies = [
-    csvUrl,
-    `https://api.allorigins.win/get?url=${encodeURIComponent(csvUrl)}`,
-    `https://corsproxy.io/?${encodeURIComponent(csvUrl)}`,
-    `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(csvUrl)}`,
+  const enc = encodeURIComponent(csvUrl);
+  const sources = [
+    ['Google', csvUrl],
+    ['AllOrigins', `https://api.allorigins.win/raw?url=${enc}`],
+    ['AllOrigins JSON', `https://api.allorigins.win/get?url=${enc}`],
+    ['CorsProxy', `https://corsproxy.io/?${enc}`],
+    ['CodeTabs', `https://api.codetabs.com/v1/proxy?quest=${enc}`],
   ];
+  const failures = [];
 
-  for(let pi=0; pi<proxies.length && !success; pi++){
-    showProgress(20 + pi*15);
+  for(let i=0; i<sources.length && !success; i++){
+    const [name, src] = sources[i];
+    showProgress(20 + i*12);
+    const ctrl = new AbortController();
+    const tid = setTimeout(()=>ctrl.abort(), 15000);
     try{
-      const ctrl = new AbortController();
-      const tid = setTimeout(()=>ctrl.abort(), 8000);
-      const r = await fetch(proxies[pi], {cache:'no-cache', signal:ctrl.signal});
-      clearTimeout(tid);
-      if(r.ok){
-        const raw = await r.text();
-        // allorigins wraps in JSON
-        if(pi===1){
-          try{ const j=JSON.parse(raw); text=j.contents||raw; }catch{ text=raw; }
-        } else {
-          text = raw;
-        }
-        // Validate it looks like CSV (has commas and newlines)
-        if(text && text.includes(',') && text.includes('\n') && text.length > 30){
-          success = true;
-        }
+      const r = await fetch(src, {cache:'no-store', signal:ctrl.signal});
+      if(!r.ok){ failures.push(`${name}: HTTP ${r.status}`); continue; }
+      let raw = await r.text();
+      if(name==='AllOrigins JSON'){ try{ raw = JSON.parse(raw).contents || ''; }catch(e){} }
+      const head = raw.replace(/^\uFEFF/,'').trimStart();
+      // A web page (error / login / offline page) is NOT sheet data
+      if(head.startsWith('<') || /<html[\s>]|<!doctype|<style[\s>]/i.test(head.slice(0,3000))){
+        const t = head.match(/<title[^>]*>([^<]{0,60})/i);
+        failures.push(`${name}: web page${t ? ' "'+t[1].trim()+'"' : ''}`);
+        continue;
       }
-    }catch(e){ /* try next */ }
+      if(head.includes('\n')){ text = head; success = true; }
+      else failures.push(`${name}: empty`);
+    }catch(e){ failures.push(`${name}: ${e.name==='AbortError' ? 'timeout' : 'blocked'}`); }
+    finally{ clearTimeout(tid); }
   }
 
   showProgress(80);
-  if(!success || !text.trim()){
+  if(!success){
     showProgress(100);
-    showStatus('ksSheetStatus','❌ Could not load data. Check network or contact admin.','error');
+    // Remove the previous dataset so old records are not mistaken for this one
+    appState.sheetData = []; appState.selectedRow = null; appState.selectedIndex = -1;
+    renderDataList();
+    ['ksWorkspace','ksDataCard','ksColumnCard'].forEach(id=>{ document.getElementById(id).style.display='none'; });
+    document.getElementById('ksEmptyState').style.display='';
+    showStatus('ksSheetStatus','❌ Sheet data nahi mila. '+failures.join(' | '),'error');
+    const link = document.createElement('a');
+    link.href = csvUrl; link.target = '_blank'; link.rel = 'noopener';
+    link.textContent = 'Sheet link check karein';
+    link.style.cssText = 'text-decoration:underline;color:inherit;white-space:nowrap';
+    document.getElementById('ksSheetStatus').appendChild(link);
     return;
   }
 
@@ -4595,6 +4608,17 @@ INBUILT_SHEETS.push(...KS_NEW_SHEETS,
   {title:'🤰 GPSC MO OBGYN', group:'🩺 GPSC MO', url:'https://docs.google.com/spreadsheets/d/e/2PACX-1vS7shbTrfGpJik0xSkcOk9An2bJyyrE1sLb_BwU6Qm7uiin6Kb1LO9CxmH8889zV_BuKwgAHCHRSaLm/pub?gid=1474019365&single=true&output=csv', colTitle:'', colSub:'', colYear:'', dataType:'exam'},
   {title:'💊 GPSC MO Pharmacology', group:'🩺 GPSC MO', url:'https://docs.google.com/spreadsheets/d/e/2PACX-1vS7shbTrfGpJik0xSkcOk9An2bJyyrE1sLb_BwU6Qm7uiin6Kb1LO9CxmH8889zV_BuKwgAHCHRSaLm/pub?gid=2072266739&single=true&output=csv', colTitle:'', colSub:'', colYear:'', dataType:'exam'}
 );
+
+/* One entry per subject: drop superseded older sheets and repeated links */
+(function(){
+  var seen = new Set();
+  var keep = INBUILT_SHEETS.filter(function(x){
+    if(/2PACX-1vSYlNu|2PACX-1vTmEf/.test(x.url) || x.group === '🎓 K Spider Study') return false;
+    if(seen.has(x.url) || seen.has(x.title)) return false;
+    seen.add(x.url); seen.add(x.title); return true;
+  });
+  INBUILT_SHEETS.splice.apply(INBUILT_SHEETS, [0, INBUILT_SHEETS.length].concat(keep));
+})();
 </script>
 <script id="ks-multi-nblm">
 /* Add-on: (1) record checkboxes  (2) NotebookLM 20-minute video prompt. Existing code is not edited. */
