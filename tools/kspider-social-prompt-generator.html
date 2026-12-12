@@ -4623,7 +4623,15 @@ INBUILT_SHEETS.push(...KS_NEW_SHEETS,
 <script id="ks-multi-nblm">
 /* Add-on: (1) record checkboxes  (2) NotebookLM 20-minute video prompt. Existing code is not edited. */
 (function(){
-  var picked = new Set(), MAX = 25, data = null;
+  var picked = new Set(), MAX = 25, data = null, off = new Set();
+
+  // Only the ticked data fields are used; the topic (title) column is always kept
+  function titleCol(){ return appState.colTitle || appState.columns[0]; }
+  function trim(r){
+    var o = {};
+    Object.keys(r).forEach(function(k){ if(k === titleCol() || !off.has(k)) o[k] = r[k]; });
+    return o;
+  }
 
   PROMPT_DEFS.push({id:'nblm_video', name:'NotebookLM Video (20 Min)', emoji:'📓', filter:'video',
     size:'20-minute long video', color:'#4285F4', tools:['video','text']});
@@ -4687,12 +4695,18 @@ INBUILT_SHEETS.push(...KS_NEW_SHEETS,
 
   var original = generatePrompts;
   generatePrompts = function(row){
-    var list = rows();
+    var list = rows().map(trim);
+    row = trim(row);
     var out = original(list.length > 1 ? combined(list) : (list[0] || row));
     if(list.length > 1){
       Object.keys(out).forEach(function(k){ out[k] += '\n\n[SELECTED DATA: '+list.length+' records are listed under "All Selected Data". Cover all of them, not only the first.]'; });
     }
-    out.nblm_video = videoPrompt(list.length ? list : [row]);
+    var used = list.length ? list : [row];
+    out.nblm_video = videoPrompt(used);
+    if(used.every(function(r){ return Object.keys(r).length === 1; })){
+      out.nblm_video = out.nblm_video.replace(/- Facts must come from the source data\.[^\n]*/, '- Only topic names are given: explain each topic with accurate, verifiable facts and say when you are unsure.');
+    }
+    nbText.value = out.nblm_video;
     return out;
   };
 
@@ -4719,6 +4733,85 @@ INBUILT_SHEETS.push(...KS_NEW_SHEETS,
     if(appState.selectedRow) generateAllPrompts();
   }
   bar.lastChild.onclick = function(){ picked.clear(); renderDataList(document.getElementById('ksSearch').value); refresh(); };
+
+  var all = document.createElement('button');
+  all.type = 'button'; all.className = 'ks-btn ks-btn-secondary ks-btn-sm'; all.textContent = 'Tick all';
+  bar.insertBefore(all, bar.lastChild);
+  all.onclick = function(){
+    var f = document.getElementById('ksSearch').value.toLowerCase();
+    appState.sheetData.forEach(function(r){
+      if(picked.size < MAX && (!f || Object.values(r).some(function(v){return String(v).toLowerCase().indexOf(f) > -1;}))) picked.add(r);
+    });
+    renderDataList(document.getElementById('ksSearch').value); refresh();
+  };
+
+  // Show the topic (not the category) in the record list
+  var originalMapping = setupColumnMapping;
+  setupColumnMapping = function(cols, t, sub, year){
+    var best;
+    [/^title[ _-]?hindi$/i, /^title/i, /^question/i, /^(sub[ _-]?)?topic/i].some(function(re){
+      best = cols.filter(function(c){ return re.test(c); })[0]; return !!best;
+    });
+    if(best){
+      t = best;
+      sub = cols.filter(function(c){ return c !== best && /categor|chapter|subject|topic/i.test(c); })[0] || sub;
+      if(sub === t) sub = '';
+    }
+    off.clear();
+    originalMapping(cols, t, sub, year);
+  };
+
+  // Tick boxes on the data fields
+  var tools = document.createElement('div');
+  tools.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0;font-size:12px;color:var(--text-2)';
+  tools.innerHTML = '<span>Prompt me kaunsa data chahiye:</span><button type="button" class="ks-btn ks-btn-secondary ks-btn-sm">Sirf Topic</button><button type="button" class="ks-btn ks-btn-secondary ks-btn-sm">Sab Data</button>';
+  function fieldsChanged(){ renderPreview(); generateAllPrompts(); }
+  tools.children[1].onclick = function(){ appState.columns.forEach(function(c){ if(c !== titleCol()) off.add(c); }); fieldsChanged(); };
+  tools.children[2].onclick = function(){ off.clear(); fieldsChanged(); };
+
+  var originalPreview = renderPreview;
+  renderPreview = function(){
+    originalPreview();
+    var row = appState.selectedRow; if(!row) return;
+    var box = document.getElementById('ksPreviewData');
+    if(!tools.parentNode) box.parentNode.insertBefore(tools, box);
+    var cols = appState.columns.filter(function(c){ return KS.clean(row[c] || ''); });
+    Array.prototype.forEach.call(box.children, function(el, i){
+      var col = cols[i]; if(col === undefined) return;
+      var c = document.createElement('input');
+      c.type = 'checkbox'; c.checked = col === titleCol() || !off.has(col); c.disabled = col === titleCol();
+      c.setAttribute('aria-label', 'Use ' + col);
+      c.style.cssText = 'float:right;width:15px;height:15px;accent-color:var(--accent);cursor:pointer';
+      c.onchange = function(){ if(c.checked) off.delete(col); else off.add(col); fieldsChanged(); };
+      el.insertBefore(c, el.firstChild);
+      el.style.opacity = c.checked ? '' : '.45';
+    });
+  };
+
+  // NotebookLM prompt: its own visible box under the data preview
+  var nb = document.createElement('div');
+  nb.id = 'ksNblmBox';
+  nb.style.cssText = 'background:var(--bg-card);border:2px solid #4285F4;border-radius:14px;padding:16px;margin:14px 0';
+  nb.innerHTML = '<div style="font-weight:700;font-size:15px;margin-bottom:8px">📓 NotebookLM Video Prompt (20 Minute)</div>'
+    + '<textarea readonly rows="10" class="ks-input" style="width:100%;font-size:12px" aria-label="NotebookLM video prompt"></textarea>'
+    + '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="ks-btn ks-btn-primary ks-btn-sm">📋 Copy NotebookLM Prompt</button>'
+    + '<a class="ks-btn ks-btn-secondary ks-btn-sm" href="https://notebooklm.google.com" target="_blank" rel="noopener">NotebookLM kholein</a></div>';
+  var nbText = nb.querySelector('textarea');
+  nb.querySelector('button').onclick = function(){ copyToClipboard(nbText.value); showToast('✅ NotebookLM prompt copied!'); };
+  var preview = document.getElementById('ksPreview');
+  preview.parentNode.insertBefore(nb, preview.nextSibling);
+
+  var originalWA = renderWATemplates;
+  renderWATemplates = function(row){ originalWA(trim(row)); };
+
+  // "Copy All Data" copies the ticked topics and ticked fields only
+  document.addEventListener('DOMContentLoaded', function(){
+    document.getElementById('ksCopyAllBtn').onclick = function(){
+      var list = rows().length ? rows() : (appState.selectedRow ? [appState.selectedRow] : []);
+      if(!list.length){ showToast('⚠️ Select a record first!'); return; }
+      copyToClipboard(list.map(function(r){ var o = trim(r); return Object.keys(o).map(function(k){return k+': '+o[k];}).join('\n'); }).join('\n\n'));
+    };
+  });
 
   var originalList = renderDataList;
   renderDataList = function(filter){
