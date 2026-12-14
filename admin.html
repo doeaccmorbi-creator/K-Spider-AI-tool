@@ -602,8 +602,14 @@ input[name="ai-video-style"]:checked+.vstyle-chip,input[name="ai-video-sound-pro
         </div>
         <div style="padding:0 16px 16px;display:grid;grid-template-columns:1fr 1fr;gap:14px">
           <div>
-            <div style="font-size:.72rem;font-weight:700;color:var(--t3);margin-bottom:6px">📜 Trial Period (Days)</div>
-            <input class="fi" id="pr-trial-days" type="number" value="7" min="0" max="30" placeholder="7" style="width:120px">
+            <div style="font-size:.72rem;font-weight:700;color:var(--t3);margin-bottom:6px">📜 Free Trial for New Users (Premium Tools)</div>
+<label style="display:flex;align-items:center;gap:8px;font-size:.78rem;color:var(--t2);cursor:pointer;margin-bottom:8px">
+<input type="checkbox" id="pr-trial-enabled" style="width:15px;height:15px;accent-color:var(--neon)"> Enable free trial (premium tools free for new users)
+</label>
+<div style="display:flex;align-items:center;gap:8px">
+<input class="fi" id="pr-trial-days" type="number" value="7" min="0" max="30" placeholder="7" style="width:100px"><span style="font-size:.72rem;color:var(--t4)">days</span>
+</div>
+<div style="font-size:.66rem;color:var(--t4);margin-top:6px;line-height:1.5">OFF (recommended) = payment ke bina koi bhi premium tool nahi khulega. ON = naye users ko itne din sab premium tools free milenge.</div>
           </div>
           <div>
             <div style="font-size:.72rem;font-weight:700;color:var(--t3);margin-bottom:6px">📢 Pricing Page Note / Disclaimer</div>
@@ -660,7 +666,11 @@ input[name="ai-video-style"]:checked+.vstyle-chip,input[name="ai-video-sound-pro
         <div style="padding:14px 20px;font-size:.76rem;color:var(--t3);background:rgba(184,121,42,.05);border-bottom:1px solid var(--br);">
           ⚙️ <strong style="color:var(--gold2)">Per-Tool Plan:</strong> Yahan har premium tool ka individual price aur duration set karo. Ye pricing user ko tool card ke "Buy Plan" button pe click karne par dikhegi. Free tools ko skip karo.
         </div>
-        <div id="tool-pricing-grid" style="padding:16px">
+        <div id="tool-pricing-toolbar" style="padding:12px 20px;border-bottom:1px solid var(--br);display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+<input class="fi" id="tp-search" type="search" placeholder="🔍 Tool ka naam ya ID search karo..." oninput="tpSearch(this.value)" style="flex:1;min-width:200px;max-width:320px">
+<div id="tp-chips" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+</div>
+<div id="tool-pricing-grid" style="padding:16px">
           <div style="text-align:center;padding:30px;color:var(--t4)">⏳ Loading tools...</div>
         </div>
       </div>
@@ -6853,7 +6863,9 @@ function loadPlanFeatures() {
       if (d.premium)   _planFeats.premium = d.premium;
       if (d.franchise) _planFeats.franchise = d.franchise;
       var td = document.getElementById('pr-trial-days');
-      if (td && d.trial_days) td.value = d.trial_days;
+      if (td && typeof d.trial_days === 'number') td.value = d.trial_days;
+        var te = document.getElementById('pr-trial-enabled');
+        if (te) te.checked = d.premium_trial_enabled === true;
       var pn = document.getElementById('pr-note');
       if (pn && d.note) pn.value = d.note;
     }
@@ -6871,13 +6883,12 @@ function savePlanFeatures() {
     var inputs = el.querySelectorAll('input');
     _planFeats[plan] = Array.from(inputs).map(function(inp) { return inp.value.trim(); }).filter(Boolean);
   });
-  var td = document.getElementById('pr-trial-days');
-  var pn = document.getElementById('pr-note');
-  db.collection('admin').doc('plan_features').set({
+  var td = document.getElementById('pr-trial-days'); var te = document.getElementById('pr-trial-enabled'); var pn = document.getElementById('pr-note'); var _tdv = td ? parseInt(td.value, 10) : 7; db.collection('admin').doc('plan_features').set({
     free:       _planFeats.free,
     premium:    _planFeats.premium,
     franchise:  _planFeats.franchise,
-    trial_days: td ? parseInt(td.value) || 7 : 7,
+    trial_days: isNaN(_tdv) ? 7 : _tdv,
+      premium_trial_enabled: !!(te && te.checked),
     note:       pn ? pn.value.trim() : '',
     updatedAt:  firebase.firestore.FieldValue.serverTimestamp()
   }).then(function() {
@@ -7100,76 +7111,167 @@ function loadToolPricing(){
   });
 }
 
+var _tpFilter = 'paid';   // paid | premium | franchise | free | all
+var _tpSearch = '';
+
+function tpPlanOf(t){ return (t.plan==='premium'||t.plan==='franchise') ? t.plan : 'free'; }
+
+function tpSetFilter(f){ _tpFilter = f; renderToolPricingGrid(); }
+function tpSearch(v){ _tpSearch = (v||'').toLowerCase().trim(); renderToolPricingGrid(); }
+
 function renderToolPricingGrid(){
   var grid = document.getElementById('tool-pricing-grid');
   if(!grid) return;
 
-  // Use _tools (has ALL tools including Firestore overrides + new tools)
-  // Filter: premium or franchise plan only
+  // _tools has ALL tools (hardcoded + Firestore overrides + admin-added tools)
   var allTools = Object.values(_tools);
-  var premTools = allTools.filter(function(t){
-    return t.plan === 'premium' || t.plan === 'franchise';
+  var cnt = {paid:0, premium:0, franchise:0, free:0, all:allTools.length};
+  allTools.forEach(function(t){ var p=tpPlanOf(t); cnt[p]++; if(p!=='free') cnt.paid++; });
+
+  // filter chips (with counts)
+  var chips = [
+    ['paid','💰 All Paid ('+cnt.paid+')'], ['premium','💎 Premium ('+cnt.premium+')'],
+    ['franchise','🏢 Franchise ('+cnt.franchise+')'], ['free','🆓 Free ('+cnt.free+')'], ['all','📋 All ('+cnt.all+')']
+  ];
+  var chipEl = document.getElementById('tp-chips');
+  if(chipEl){
+    chipEl.innerHTML = chips.map(function(c){
+      var on = _tpFilter===c[0];
+      return '<button class="btn btn-sm '+(on?'btn-g':'btn-gh')+'" onclick="tpSetFilter(\''+c[0]+'\')" style="font-size:.7rem;padding:5px 10px">'+c[1]+'</button>';
+    }).join('');
+  }
+
+  var list = allTools.filter(function(t){
+    var p = tpPlanOf(t);
+    if(_tpFilter==='paid' && p==='free') return false;
+    if((_tpFilter==='premium'||_tpFilter==='franchise'||_tpFilter==='free') && p!==_tpFilter) return false;
+    if(_tpSearch){
+      var hay = ((t.name||'')+' '+t.id).toLowerCase();
+      if(hay.indexOf(_tpSearch)===-1) return false;
+    }
+    return true;
   });
 
-  if(!premTools.length){
+  if(!list.length){
     grid.innerHTML = '<div style="text-align:center;padding:30px;color:var(--t4)">'+
-      '⚠️ Koi premium/franchise tool nahi mila.<br><br>'+
-      '<span style="font-size:.8rem">Tools section mein jao → kisi tool ka plan "Premium" set karo → wapas Pricing mein aao.</span></div>';
+      '⚠️ Is filter/search mein koi tool nahi mila.<br><br>'+
+      '<span style="font-size:.8rem">Filter badlo ya "📋 All" dabao. Kisi free tool ko paid banane ke liye uske card par Plan "Premium" chuno.</span></div>';
     return;
   }
 
-  // Sort: premium first, franchise second, then alphabetically
-  premTools.sort(function(a,b){
-    if(a.plan===b.plan) return (a.name||'').localeCompare(b.name||'');
-    return a.plan==='premium' ? -1 : 1;
+  var order = {premium:0, franchise:1, free:2};
+  list.sort(function(a,b){
+    var pa=tpPlanOf(a), pb=tpPlanOf(b);
+    if(pa===pb) return (a.name||'').localeCompare(b.name||'');
+    return order[pa]-order[pb];
   });
 
-  var html = '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px">';
+  var html = '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px">';
 
-  premTools.forEach(function(t){
+  list.forEach(function(t){
+    var plan    = tpPlanOf(t);
+    var paid    = plan!=='free';
     var saved   = _toolPricingData[t.id] || {};
     var enabled = saved.enabled !== false;
-    var isF     = t.plan === 'franchise';
-    var planClr = isF ? '#a78bfa' : 'var(--gold2)';
-    var planBg  = isF ? 'rgba(124,58,237,.2)' : 'rgba(184,121,42,.2)';
+    var isF     = plan === 'franchise';
+    var planClr = isF ? '#a78bfa' : (paid ? 'var(--gold2)' : '#34d399');
+    var planBg  = isF ? 'rgba(124,58,237,.2)' : (paid ? 'rgba(184,121,42,.2)' : 'rgba(52,211,153,.15)');
 
-    html += '<div style="background:var(--bg4);border:1px solid var(--br);border-radius:14px;padding:16px" id="tp-card-'+t.id+'">';
+    html += '<div style="background:var(--bg4);border:1px solid var(--br);border-radius:14px;padding:16px;'+((paid&&!enabled)?'opacity:.6;':'')+'" id="tp-card-'+t.id+'">';
 
     // Header
     html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">';
     html += '<span style="font-size:1.3rem;flex-shrink:0">'+(t.icon||'🔧')+'</span>';
     html += '<div style="flex:1;min-width:0">';
     html += '<div style="font-weight:700;font-size:.84rem;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+x(t.name)+'</div>';
-    html += '<div style="font-size:.63rem;color:var(--t4)">ID: '+t.id+'</div></div>';
-    html += '<label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:.7rem;color:var(--t3);flex-shrink:0">';
-    html += '<input type="checkbox" id="tp-en-'+t.id+'" '+(enabled?'checked':'')+' style="width:13px;height:13px;cursor:pointer;accent-color:var(--neon)"> Active</label>';
+    html += '<div style="font-size:.63rem;color:var(--t4)">ID: '+x(t.id)+'</div></div>';
+    if(paid){
+      html += '<label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:.7rem;color:var(--t3);flex-shrink:0" title="Band karne par users is tool ka plan kharid nahi payenge">';
+      html += '<input type="checkbox" id="tp-en-'+t.id+'" '+(enabled?'checked':'')+' style="width:13px;height:13px;cursor:pointer;accent-color:var(--neon)"> Active</label>';
+    }
     html += '</div>';
 
-    // Plan badge
-    html += '<span style="font-size:.6rem;font-weight:700;padding:2px 8px;border-radius:10px;background:'+planBg+';color:'+planClr+';display:inline-block;margin-bottom:10px">'+(isF?'🏢 FRANCHISE':'💎 PREMIUM')+'</span>';
+    // Plan selector (free / premium / franchise)
+    html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">';
+    html += '<span style="font-size:.6rem;font-weight:700;padding:2px 8px;border-radius:10px;background:'+planBg+';color:'+planClr+'">'+(isF?'🏢 FRANCHISE':(paid?'💎 PREMIUM':'🆓 FREE'))+'</span>';
+    html += '<select class="fi" style="flex:1;padding:4px 8px;font-size:.72rem" onchange="tpChangePlan(\''+t.id+'\',this.value)" title="Tool ka access plan badlo">';
+    [['free','🆓 Free tool'],['premium','💎 Premium (paid)'],['franchise','🏢 Franchise (paid)']].forEach(function(o){
+      html += '<option value="'+o[0]+'"'+(plan===o[0]?' selected':'')+'>'+o[1]+'</option>';
+    });
+    html += '</select></div>';
 
-    // Price inputs — 2x2 grid
-    html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:10px">';
+    if(!paid){
+      html += '<div style="font-size:.72rem;color:var(--t3);line-height:1.5;background:var(--bg3);border:1px dashed var(--br);border-radius:8px;padding:10px">'+
+              'Ye tool abhi <b style="color:#34d399">sabke liye free</b> hai. Price lagane ke liye upar Plan ko <b>Premium</b> chuno.</div>';
+      html += '</div>';
+      return;
+    }
+
+    // Price inputs — 2x2 grid (empty = default price applies)
+    html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:8px">';
     TOOL_DURATIONS.forEach(function(d){
-      var sp = saved['price_'+d.key] || '';
+      var sv = saved['price_'+d.key];
+      var sp = sv ? sv : '';
+      var dflt = _defaultToolPricing[d.key];
       html += '<div style="background:var(--bg3);border:1px solid var(--br);border-radius:8px;padding:7px 9px">';
-      html += '<div style="font-size:.61rem;color:var(--t3);margin-bottom:3px">'+d.label+'</div>';
+      html += '<div style="font-size:.61rem;color:var(--t3);margin-bottom:3px;display:flex;justify-content:space-between"><span>'+d.label+'</span>'+(sp===''?'<span style="color:var(--t4)">default</span>':'')+'</div>';
       html += '<div style="display:flex;align-items:center;gap:3px">';
       html += '<span style="font-size:.74rem;color:var(--t3)">₹</span>';
-      html += '<input type="number" id="tp-'+d.key+'-'+t.id+'" value="'+sp+'" placeholder="0" min="0" '
+      html += '<input type="number" id="tp-'+d.key+'-'+t.id+'" value="'+sp+'" placeholder="'+dflt+'" min="0" '
            +  'style="width:100%;background:transparent;border:none;outline:none;color:var(--t1);font-size:.9rem;font-weight:700;font-family:inherit">';
       html += '</div></div>';
     });
     html += '</div>';
+    html += '<div style="font-size:.62rem;color:var(--t4);margin-bottom:8px">Khali chhodoge to Default price (₹'+_defaultToolPricing['1m']+' / ₹'+_defaultToolPricing['3m']+' / ₹'+_defaultToolPricing['6m']+' / ₹'+_defaultToolPricing['1y']+') lagega.'+
+            (saved.updatedAt ? '<br>Last update: '+x(new Date(saved.updatedAt).toLocaleDateString('en-IN'))+(saved.updatedBy?' • '+x(saved.updatedBy):'') : '')+'</div>';
 
-    // Save button
-    html += '<button class="btn btn-gr btn-sm" style="width:100%;padding:7px" onclick="saveOneToolPricing(\''+t.id+'\')">💾 Save '+x((t.name||'').split(' ')[0])+'</button>';
+    // Buttons
+    html += '<div style="display:flex;gap:6px">';
+    html += '<button class="btn btn-gr btn-sm" style="flex:1;padding:7px" onclick="saveOneToolPricing(\''+t.id+'\')">💾 Save '+x((t.name||'').split(' ')[0])+'</button>';
+    html += '<button class="btn btn-gh btn-sm" style="padding:7px 10px" title="Is tool ki custom price hata kar Default price lagao" onclick="tpResetToDefault(\''+t.id+'\')">↺ Default</button>';
+    html += '</div>';
     html += '</div>';
   });
 
   html += '</div>';
-  html += '<div style="margin-top:14px;font-size:.72rem;color:var(--t4);text-align:center">'+premTools.length+' premium tool(s) found &nbsp;•&nbsp; Free tools are hidden</div>';
+  html += '<div style="margin-top:14px;font-size:.72rem;color:var(--t4);text-align:center">'+list.length+' tool(s) dikh rahe hain &nbsp;•&nbsp; "Save All" sirf dikhne wale paid tools save karta hai</div>';
   grid.innerHTML = html;
+}
+
+// Change a tool between Free / Premium / Franchise (same place the Tools panel saves it)
+function tpChangePlan(toolId, plan){
+  if(!_user){ toast('Login required'); return; }
+  var t = _tools[toolId]; if(!t) return;
+  var before = tpPlanOf(t);
+  if(before===plan) return;
+  var msg = plan==='free'
+    ? '"'+(t.name||toolId)+'" ko FREE kar rahe ho? Sabhi users bina payment ke use kar payenge.'
+    : '"'+(t.name||toolId)+'" ko '+plan.toUpperCase()+' (paid) kar rahe ho? Bina plan ke users is tool ko khol nahi payenge.';
+  if(!confirm(msg)){ renderToolPricingGrid(); return; }
+  var upd = {}; upd[toolId] = { plan: plan };
+  db.collection('admin').doc('tool_settings').set(upd, {merge:true}).then(function(){
+    t.plan = plan;
+    toast('✅ '+(t.name||toolId)+' ab '+plan.toUpperCase()+' hai (site par 3 min mein dikhega)');
+    renderToolPricingGrid();
+  }).catch(function(e){ toast('❌ '+e.message); renderToolPricingGrid(); });
+}
+
+// Remove this tool's custom prices so the Default price applies
+function tpResetToDefault(toolId){
+  if(!_user){ toast('Login required'); return; }
+  var t = _tools[toolId] || {};
+  if(!confirm('"'+(t.name||toolId)+'" ki custom price hata kar Default price lagayein?')) return;
+  var del = firebase.firestore.FieldValue.delete();
+  var obj = {}; TOOL_DURATIONS.forEach(function(d){ obj['price_'+d.key] = del; });
+  obj.updatedAt = new Date().toISOString(); obj.updatedBy = _user.email;
+  var upd = {}; upd[toolId] = obj;
+  db.collection('admin').doc('tool_pricing').set(upd, {merge:true}).then(function(){
+    var sv = _toolPricingData[toolId] || {};
+    TOOL_DURATIONS.forEach(function(d){ delete sv['price_'+d.key]; });
+    _toolPricingData[toolId] = sv;
+    toast('✅ '+(t.name||toolId)+' ab Default price use karega');
+    renderToolPricingGrid();
+  }).catch(function(e){ toast('❌ '+e.message); });
 }
 
 function toggleToolPlanEnabled(toolId){
@@ -7211,8 +7313,10 @@ function saveAllToolPricing(){
   if(!premTools.length){ toast('⚠️ Koi premium tool nahi. Tools section mein plan set karo.'); return; }
 
   var allData = {};
-  premTools.forEach(function(t){
-    var enEl = document.getElementById('tp-en-'+t.id);
+premTools = premTools.filter(function(t){ return !!document.getElementById('tp-1m-'+t.id); });
+if(!premTools.length){ toast('⚠️ Save karne ke liye koi paid tool screen par nahi hai (filter check karo).'); return; }
+premTools.forEach(function(t){
+var enEl = document.getElementById('tp-en-'+t.id);
     var obj  = { enabled: enEl ? enEl.checked : true };
     TOOL_DURATIONS.forEach(function(d){
       var el = document.getElementById('tp-'+d.key+'-'+t.id);

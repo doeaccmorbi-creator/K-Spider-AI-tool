@@ -728,7 +728,16 @@
           var user = window.getUser ? getUser() : null;
           if (!user || !user.email) { callback(false, 'not_logged_in'); return; }
           var key = user.email.replace(/[.#$\/\[\]]/g,'_');
-          KS.db.collection('users').doc(key).get().then(function(doc) {
+          Promise.all([
+            KS.db.collection('users').doc(key).get(),
+            KS.db.collection('admin').doc('plan_features').get().catch(function(){ return null; })
+          ]).then(function(_res) {
+            var doc = _res[0];
+            var _pf = _res[1];
+            var _pfd = (_pf && _pf.exists) ? _pf.data() : {};
+            // Free trial is OFF unless admin switches it ON (Admin → Pricing → Free Trial)
+            var trialDays = (_pfd.premium_trial_enabled === true) ? (parseInt(_pfd.trial_days, 10) || 0) : 0;
+            window._ksTrialDays = trialDays;
             if (!doc.exists) { callback(false, 'no_record'); return; }
             var d = doc.data();
             if (d.disabled) { callback(false, 'disabled'); return; }
@@ -739,15 +748,15 @@
             // Trial only applies if admin has NOT explicitly set planType = 'free' permanently.
             var regDate = d.registeredAt || d.verifiedAt || d.createdAt;
             var isInTrial = false;
-            if (regDate) {
-              var trialEnd = new Date(new Date(regDate).getTime() + 7 * 24 * 60 * 60 * 1000);
+            if (regDate && trialDays > 0) {
+              var trialEnd = new Date(new Date(regDate).getTime() + trialDays * 24 * 60 * 60 * 1000);
               isInTrial = new Date() < trialEnd;
             }
             if (isInTrial && (requiredPlan === 'premium' || requiredPlan === 'franchise')) {
               // Grant trial access — sync trial status to localStorage
               var uTrial = getUser();
               uTrial.trialActive = true;
-              uTrial.trialEnd = new Date(new Date(regDate).getTime() + 7*24*60*60*1000).toISOString();
+              uTrial.trialEnd = new Date(new Date(regDate).getTime() + trialDays*24*60*60*1000).toISOString();
               saveUser(uTrial);
               console.log('[KSpider] 7-day trial access granted for:', user.email);
               callback(true, 'trial');
@@ -787,8 +796,8 @@
             var u = window.getUser ? getUser() : null;
             var p = u ? (u.planType || u.plan || 'free') : 'free';
             // Trial fallback using localStorage registeredAt
-            if (u && u.registeredAt) {
-              var trialEndFb = new Date(new Date(u.registeredAt).getTime() + 7*24*60*60*1000);
+            if (u && u.registeredAt && (window._ksTrialDays || 0) > 0) {
+              var trialEndFb = new Date(new Date(u.registeredAt).getTime() + (window._ksTrialDays || 0)*24*60*60*1000);
               if (new Date() < trialEndFb) { callback(true, 'trial'); return; }
             }
             if (requiredPlan === 'premium') callback(p==='premium'||p==='franchise', p);
@@ -3968,6 +3977,52 @@ function _setToolToken(toolId, plan) {
   return token;
 }
 
+/* ══════════════════════════════════════════════════════════════
+   PREMIUM ACCESS HELPERS (v2) — used together with ks-guard.js
+   • ksMintToolPass : after index.html verifies a paid tool, it leaves a short
+     "pass" (max 2h) so the tool page opens instantly without re-checking.
+   • ksLoadTrialConfig : reads admin "Free Trial" switch (default OFF).
+   ══════════════════════════════════════════════════════════════ */
+function ksPassUntil() {
+  try {
+    var u = getUser() || {};
+    if (u.trialActive && u.trialEnd) return new Date(u.trialEnd).getTime();
+    if (u.planExpiry) return new Date(u.planExpiry).getTime();
+  } catch (e) {}
+  return 0;
+}
+function ksMintToolPass(toolId, untilMs) {
+  try {
+    var u = getUser();
+    if (!u || !u.email) return;
+    var email = String(u.email).toLowerCase();
+    var now = Date.now();
+    var cap = now + 2 * 60 * 60 * 1000;
+    var exp = (untilMs && untilMs > now) ? Math.min(cap, untilMs) : cap;
+    var p = null;
+    try { p = JSON.parse(localStorage.getItem('ks_pass') || 'null'); } catch (e) {}
+    if (!p || p.e !== email) p = { e: email, t: {} };
+    Object.keys(p.t).forEach(function (k) { if (p.t[k] < now) delete p.t[k]; });
+    p.t[toolId] = exp;
+    localStorage.setItem('ks_pass', JSON.stringify(p));
+  } catch (e) {}
+}
+function ksLoadTrialConfig() {
+  var tries = 0;
+  (function go() {
+    var db = (typeof KS !== 'undefined' && KS.db) ? KS.db : null;
+    if (!db) { if (++tries < 12) setTimeout(go, 1000); return; }
+    db.collection('admin').doc('plan_features').get().then(function (doc) {
+      var d = doc.exists ? doc.data() : {};
+      var days = (d.premium_trial_enabled === true) ? (parseInt(d.trial_days, 10) || 0) : 0;
+      window._ksTrialDays = days;
+      try { localStorage.setItem('ks_tc', JSON.stringify({ t: Date.now(), days: days })); } catch (e) {}
+      try { if (typeof updateUW === 'function') updateUW(); } catch (e) {}
+    }).catch(function () {});
+  })();
+}
+setTimeout(ksLoadTrialConfig, 1500);
+
 function launchTool(url, toolId) {
   try {
     var u = getUser();
@@ -4334,7 +4389,7 @@ function userHasToolPlan(toolId, callback) {
       callback(false, 'expired');
       return;
     }
-    callback(true);
+    callback(true, null, toolAccess.expiry ? new Date(toolAccess.expiry).getTime() : 0);
   }).catch(function(){ callback(false); });
 }
 
@@ -4350,7 +4405,7 @@ function launchPremiumTool(url, toolId, requiredPlan) {
     toast('⏳ Access check ho rahi hai...', 'info', 2000);
 
     // First check per-tool plan, then site-wide plan
-    userHasToolPlan(toolId, function(hasToolPlan, reason) {
+    userHasToolPlan(toolId, function(hasToolPlan, reason, toolExpMs) {
       try {
         if (hasToolPlan) {
           // Has specific tool plan — allow
@@ -4359,6 +4414,7 @@ function launchPremiumTool(url, toolId, requiredPlan) {
           // Track tool history
           try { if (typeof ksTrackToolAccess === 'function') ksTrackToolAccess(safeId, (TD.find(function(t){return t.id===toolId;})||{}).name||toolId); } catch(e){}
           try { _setToolToken(safeId, 'tool_plan'); } catch(e){}
+          try { ksMintToolPass(safeId, toolExpMs); } catch(e){}
           try { if (typeof gtag !== 'undefined') gtag('event','tool_click',{event_category:'kspider',event_label:toolId+'_tool_plan'}); } catch(e){}
           try { window.location.href = url; }
           catch(navErr) { toast('🔗 Redirecting... click here if nothing happens: <a href="' + url + '">' + url + '</a>', 'info', 6000); }
@@ -4372,6 +4428,7 @@ function launchPremiumTool(url, toolId, requiredPlan) {
                 u.toolsUsed = (u.toolsUsed||0) + 1;
                 try { saveUser(u); } catch(e) { console.warn('[KSpider] saveUser failed:', e); }
                 try { _setToolToken(safeId, requiredPlan); } catch(e){}
+                try { ksMintToolPass(safeId, ksPassUntil()); } catch(e){}
                 try { if (typeof gtag !== 'undefined') gtag('event','tool_click',{event_category:'kspider',event_label:toolId+'_premium'}); } catch(e){}
                 try { window.location.href = url; }
                 catch(navErr) { toast('🔗 Redirecting... click here if nothing happens: <a href="' + url + '">' + url + '</a>', 'info', 6000); }
@@ -4402,6 +4459,7 @@ function launchPremiumTool(url, toolId, requiredPlan) {
             u.toolsUsed=(u.toolsUsed||0)+1;
             try { saveUser(u); } catch(e){}
             try { _setToolToken(safeId, requiredPlan); } catch(e){}
+                try { ksMintToolPass(safeId, ksPassUntil()); } catch(e){}
             try { window.location.href = url; }
             catch(navErr) { toast('🔗 Redirecting... click here if nothing happens: <a href="' + url + '">' + url + '</a>', 'info', 6000); }
           } else {
@@ -4524,7 +4582,17 @@ function payOnlineTool() {
     toolId: _tbuyTool ? _tbuyTool.id : '',
     toolName: _tbuyTool ? _tbuyTool.name : '',
     durKey: _tbuyDurKey,
-    name: name, mobile: mobile
+    name: name, mobile: mobile,
+    toolName: _tbuyTool ? _tbuyTool.name : '',
+    onSuccess: function () {
+      // Payment verified on server -> open the purchased tool straight away
+      try {
+        _kspToolStatusCache = null;
+        var tt = _tbuyTool;
+        if (tt && tt.file) { launchPremiumTool(tt.file, tt.id, tt.plan || 'premium'); return; }
+      } catch (e) {}
+      window.location.reload();
+    }
   });
 }
 
@@ -4741,10 +4809,10 @@ function updateUW() {
     // Show trial info if active
     var _trialBanner = document.getElementById('ks-trial-banner');
     var _reg = u.registeredAt || u.verifiedAt;
-    if (_reg && (planType === 'free' || planType === 'trial')) {
-      var _trialEnd = new Date(new Date(_reg).getTime() + 7*24*60*60*1000);
+    if (_reg && (window._ksTrialDays || 0) > 0 && (planType === 'free' || planType === 'trial')) {
+      var _trialEnd = new Date(new Date(_reg).getTime() + (window._ksTrialDays || 0)*24*60*60*1000);
       var _daysLeft = Math.ceil((_trialEnd - new Date()) / 864e5);
-      if (_daysLeft > 0 && _daysLeft <= 7) {
+      if (_daysLeft > 0 && _daysLeft <= (window._ksTrialDays || 0)) {
         if (menuPlan) menuPlan.textContent = '🎁 Free Trial — ' + _daysLeft + 'd left';
         if (_trialBanner) { _trialBanner.style.display = 'block'; _trialBanner.textContent = '🎁 Free Trial: ' + _daysLeft + ' days left! Upgrade before it expires.'; }
       } else if (_daysLeft <= 0) {
@@ -4930,6 +4998,14 @@ function loadAdminToolSettings(cb) {
     db.collection('admin').doc('tool_settings').get()
       .then(function(doc) {
         _adminToolSettings = doc.exists ? doc.data() : {};
+        try {
+          var _slim = {};
+          Object.keys(_adminToolSettings).forEach(function (k) {
+            var v = _adminToolSettings[k];
+            if (v && typeof v === 'object') _slim[k] = { plan: v.plan, status: v.status };
+          });
+          localStorage.setItem('ks_ts', JSON.stringify({ t: Date.now(), s: _slim }));
+        } catch (e) {}
         cb(_adminToolSettings);
       })
       .catch(function() { _adminToolSettings = {}; cb({}); });
@@ -5096,6 +5172,15 @@ function renderTools(filter) {
    ══════════════════════════════════════════════════════════════════ */
 var _kspToolStatusCache = null;
 
+function ksValidityText(exp) {
+  try {
+    if (!exp) return '';
+    var days = Math.max(0, Math.ceil((exp.getTime() - Date.now()) / 864e5));
+    return ' · Valid till ' + exp.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) +
+           ' (' + days + ' day' + (days === 1 ? '' : 's') + ' left)';
+  } catch (e) { return ''; }
+}
+
 function kspApplyToolPurchaseStatus() {
   var u = (typeof getUser === 'function') ? getUser() : null;
   if (!u || !u.email) return;
@@ -5134,12 +5219,28 @@ function kspApplyToolPurchaseStatus() {
         var expired = exp && exp.getTime() < Date.now();
         if (!expired) {
           replaceWithInertBadge(
-            '✅ Already Purchased' + (exp ? ' · till ' + exp.toLocaleDateString('en-IN') : ''),
+            '✅ Already Purchased' + ksValidityText(exp),
             'rgba(52,211,153,.12)', '#34d399', 'rgba(52,211,153,.3)'
           );
           return;
         }
       }
+      // Included in an active site-wide Premium / Franchise plan?
+      try {
+        var _tdt = (typeof TD !== 'undefined') ? TD.filter(function(x){ return x.id === toolId; })[0] : null;
+        var _need = _tdt ? _tdt.plan : '';
+        var _pt = d.planType || 'free';
+        var _pe = d.planExpiry ? new Date(d.planExpiry) : null;
+        var _live = _pt !== 'free' && d.disabled !== true && (!_pe || _pe.getTime() > Date.now());
+        var _covers = _live && ((_need === 'premium' && (_pt === 'premium' || _pt === 'franchise')) || (_need === 'franchise' && _pt === 'franchise'));
+        if (_covers) {
+          replaceWithInertBadge(
+            '✅ Included in your ' + _pt.toUpperCase() + ' plan' + (_pe ? ksValidityText(_pe) : ''),
+            'rgba(52,211,153,.12)', '#34d399', 'rgba(52,211,153,.3)'
+          );
+          return;
+        }
+      } catch (e) {}
       if (pending) {
         replaceWithInertBadge(
           '⏳ Request Pending — Admin Review',
@@ -9203,6 +9304,37 @@ if('IntersectionObserver' in window&&!reduce){
   });
 }
 }catch(e){}})();
+</script>
+
+<script>
+/* Deep links used by ks-guard.js paywall:
+   index.html?buy=<toolId>     -> opens that tool's "Buy plan" window
+   index.html?launch=<toolId>  -> verifies access with the logged-in session and opens the tool */
+(function () {
+  function qp(n) { try { return new URLSearchParams(location.search).get(n); } catch (e) { return null; } }
+  var buy = qp('buy'), launch = qp('launch');
+  var id = (buy || launch || '').replace(/[^a-zA-Z0-9\-_]/g, '');
+  if (!id) return;
+  var tries = 0, done = false;
+  var timer = setInterval(function () {
+    if (done || ++tries > 60) { clearInterval(timer); return; }
+    try {
+      if (typeof getUser !== 'function' || typeof TD === 'undefined' || typeof KS === 'undefined' || !KS.db) return;
+      if (typeof _adminToolSettings === 'undefined' || _adminToolSettings === null) return;   // wait for admin overrides
+      var u = getUser();
+      if (!u || !u.verified) { done = true; clearInterval(timer); if (typeof openM === 'function') openM('gate-ov'); return; }
+      var tool = TD.filter(function (t) { return t.id === id; })[0];
+      done = true; clearInterval(timer);
+      try { history.replaceState(null, '', location.pathname + (location.hash || '')); } catch (e) {}
+      if (!tool) return;
+      if (buy && typeof openToolBuyModal === 'function') { openToolBuyModal(tool.id, tool.name, tool.icon); return; }
+      if (launch) {
+        if (tool.plan === 'premium' || tool.plan === 'franchise') launchPremiumTool(tool.file, tool.id, tool.plan);
+        else launchTool(tool.file, tool.id);
+      }
+    } catch (e) {}
+  }, 500);
+})();
 </script>
 </body>
 </html>

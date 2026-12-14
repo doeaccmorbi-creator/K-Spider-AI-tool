@@ -147,7 +147,7 @@
       },
       handler: function (response) {
         settled = true;
-        verifyPayment(response, token, fbUser, order, finish);
+        verifyPayment(response, token, fbUser, order, finish, opts);
       }
     };
 
@@ -171,7 +171,8 @@
   // ═══════════════════════════════════════════
   // Send the 3 values to the server for signature check
   // ═══════════════════════════════════════════
-  function verifyPayment(response, token, fbUser, order, finish) {
+  function verifyPayment(response, token, fbUser, order, finish, opts) {
+    opts = opts || {};
     showPaymentModal('verifying');
 
     // Token may be old if user spent long on the payment screen — get a fresh one
@@ -185,7 +186,14 @@
       finish();
       var d = res.body || {};
       if (res.status === 200 && d.ok) {
-        showPaymentModal('success', { paymentId: response.razorpay_payment_id, receipt: order.receipt });
+        showPaymentModal('success', {
+          paymentId: response.razorpay_payment_id,
+          receipt: order.receipt,
+          expiry: d.expiry || null,
+          kind: opts.kind === 'tool' ? 'tool' : 'site',
+          toolName: opts.toolName || '',
+          onSuccess: opts.onSuccess
+        });
       } else {
         showPaymentModal('verify_failed', { detail: d.error || '', paymentId: response.razorpay_payment_id });
       }
@@ -199,6 +207,12 @@
   // ═══════════════════════════════════════════
   // Result popup (built with textContent — no HTML injection possible)
   // ═══════════════════════════════════════════
+  function fmtDate(iso) {
+    try {
+      return new Date(iso).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    } catch (e) { return String(iso); }
+  }
+
   function closePayModal() {
     var m = document.getElementById('ks-pay-modal');
     if (m) m.remove();
@@ -212,10 +226,17 @@
       verifying: { icon: '⏳', title: 'Payment verify ho raha hai…', msg: 'Kripya wait karein. Is page ko band na karein.', btn: null, tone: 'neutral' },
       success: {
         icon: '🎉', title: 'Payment Successful!',
-        msg: 'Aapka plan activate ho gaya hai. Ab premium tools use kar sakte hain.' +
+        msg: (extra.kind === 'tool'
+               ? 'Aapka "' + (extra.toolName || 'tool') + '" plan activate ho gaya hai.'
+               : 'Aapka plan activate ho gaya hai. Ab premium tools use kar sakte hain.') +
+             (extra.expiry ? '\nValid till: ' + fmtDate(extra.expiry) : '') +
              (extra.paymentId ? '\nPayment ID: ' + extra.paymentId : ''),
-        btn: '🚀 Start Using Tools', tone: 'success',
-        action: function () { window.location.reload(); }
+        btn: extra.kind === 'tool' && typeof extra.onSuccess === 'function' ? '🚀 Open Tool Now' : '🚀 Start Using Tools',
+        tone: 'success',
+        action: function () {
+          if (typeof extra.onSuccess === 'function') { closePayModal(); extra.onSuccess(); }
+          else { window.location.reload(); }
+        }
       },
       failed: {
         icon: '❌', title: 'Payment Failed',
