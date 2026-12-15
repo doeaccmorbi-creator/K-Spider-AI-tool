@@ -253,7 +253,7 @@
         msg: 'Payment verify nahi ho paya. Agar paisa kat gaya hai to chinta na karein — plan thodi der mein apne aap activate ho jayega. Na ho to support ko Payment ID bhejein.' +
              (extra.paymentId ? '\nPayment ID: ' + extra.paymentId : '') + (extra.detail ? '\n(' + extra.detail + ')' : ''),
         btn: 'Contact Support', tone: 'warning',
-        action: function () { window.location.href = 'mailto:kspider221206@gmail.com?subject=' + encodeURIComponent('Payment issue ' + (extra.paymentId || '')); }
+        action: function () { window.location.href = 'mailto:rskgujarat@gmail.com?subject=' + encodeURIComponent('Payment issue ' + (extra.paymentId || '')); }
       }
     };
     var c = cfg[state] || cfg.failed;

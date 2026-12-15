@@ -44,7 +44,7 @@
   var PROJECT_ID = 'kspideraimain';
   var API_KEY = 'AIzaSyBHNEgIT6lIZNAWcd5Ssbr4BpBHKzqETk8';   // public web key (same as firebase-config.js)
   var FS = 'https://firestore.googleapis.com/v1/projects/' + PROJECT_ID + '/databases/(default)/documents';
-  var ADMIN_EMAILS = ['kspider221206@gmail.com'];
+  var ADMIN_EMAILS = ['rskgujarat@gmail.com'];
   var CACHE_TTL = 3 * 60 * 1000;            // admin settings cache: 3 minutes
   var NET_TIMEOUT = 7000;
 
