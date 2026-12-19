@@ -1235,6 +1235,15 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 .ks-card{animation:ksRise .5s both cubic-bezier(.2,.8,.2,1)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+<!-- ═══ ADD-ON: installable app (PWA) ═══ -->
+<link rel="manifest" href="kspider-spg.webmanifest">
+<link rel="apple-touch-icon" href="kspider-spg-icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="kspider-spg-icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="KSpider Prompts">
+<meta name="application-name" content="KSpider Prompts">
+<meta name="msapplication-TileColor" content="#0f0c29">
 <style id="ks-news-video-addon">
 /* ═══ ADD-ON: 📰 News Prompt Studio + 🎥 Video Prompt Studio (new, does not alter existing styles) ═══ */
 details.ksn-wrap{background:var(--bg-card);border:1px solid var(--border-accent);border-radius:var(--radius-lg);position:relative;overflow:hidden}
@@ -1277,6 +1286,36 @@ details.ksn-wrap.ksv-theme::before{background:linear-gradient(90deg,#E74C3C,#9B5
 .ksv-btn{background:#E74C3C!important}
 @media(max-width:640px){.ksn-body{padding:0 14px 16px}.ksn-wrap>summary{padding:14px}.ksn-grid{grid-template-columns:1fr}}
 </style>
+<style id="ks-news-video-addon-2">
+/* ═══ View switch (Classic generator ⇄ News studio) — classic UI is default and untouched ═══ */
+.ksn-tabs{display:flex;gap:8px;flex-wrap:wrap;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:8px}
+.ksn-tab{flex:1;min-width:200px;padding:11px 14px;border-radius:var(--radius-md);border:1px solid var(--border);background:var(--bg-panel);color:var(--text-2);font-family:var(--font-display);font-weight:700;font-size:13px;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;gap:2px;transition:var(--transition);text-align:left}
+.ksn-tab small{font-size:10px;font-weight:500;color:var(--text-3)}
+.ksn-tab:hover{border-color:rgba(0,212,255,.35)}
+.ksn-tab.on{background:rgba(232,82,10,.14);border-color:var(--accent);color:var(--text-1)}
+.ks-content.ksn-news>#ksEmptyState,.ks-content.ksn-news>#ksWorkspace{display:none!important}
+.ks-content:not(.ksn-news)>#ksNewsStudio{display:none!important}
+/* ═══ Install-app banner + help dialog ═══ */
+.ksn-pwa{position:fixed;left:12px;right:84px;bottom:12px;z-index:9990;display:flex;align-items:center;gap:10px;background:var(--bg-card2);border:1px solid var(--border-accent);border-radius:var(--radius-md);padding:10px 12px;box-shadow:0 10px 36px rgba(0,0,0,.55);max-width:520px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.ksn-pwa img{border-radius:10px;flex-shrink:0}
+.ksn-pwa-t{display:flex;flex-direction:column;min-width:0;flex:1}
+.ksn-pwa-t b{font-size:13px;color:var(--text-1)}.ksn-pwa-t span{font-size:11px;color:var(--text-3)}
+.ksn-pwa-x{background:none;border:none;color:var(--text-3);font-size:16px;cursor:pointer;padding:6px}
+.ksn-modal{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:10000;display:none;align-items:center;justify-content:center;padding:16px}
+.ksn-modal.on{display:flex}
+.ksn-modal-box{background:var(--bg-card);border:1px solid var(--border-accent);border-radius:var(--radius-lg);padding:22px;max-width:460px;width:100%;max-height:88vh;overflow-y:auto;color:var(--text-2);font-size:13px;line-height:1.7}
+.ksn-modal-box h3{font-family:var(--font-display);color:var(--text-1);font-size:17px}
+.ksn-modal-box ol{padding-left:20px;display:flex;flex-direction:column;gap:6px}
+/* ═══ All-device polish: phones, tablets, desktops, notches, installed-app mode ═══ */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{overflow-x:hidden}
+button,.ks-btn,.ksn-pill,.ksn-tab,.ks-option-chip{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+@media (pointer:coarse){.ks-btn,.ksn-pill,.ksn-tab,.ksn-open,.ks-prompt-copy-btn{min-height:40px}.ksn-pill{padding:9px 12px;font-size:12px}}
+@media (max-width:640px){.ksn-tab{min-width:100%}.ksn-pwa{right:12px;bottom:76px}.ksn-open{flex:1 1 46%}}
+@media (min-width:641px) and (max-width:1024px){.ksn-grid{grid-template-columns:repeat(2,1fr)}}
+@media (display-mode:standalone){body{padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom)}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
 
 </head>
 <body>
@@ -1295,7 +1334,8 @@ details.ksn-wrap.ksv-theme::before{background:linear-gradient(90deg,#E74C3C,#9B5
   <div class="ks-nav-links" id="ksNavLinks">
     <a class="ks-nav-link" href="https://www.kspiderai.in" target="_blank" rel="noopener">🏠 Home</a>
     <a class="ks-nav-link" href="https://www.youtube.com/@KSpider4Kreation" target="_blank" rel="noopener">▶ YouTube</a>
-    <a class="ks-nav-link" href="#ksNewsStudio" onclick="var d=document.getElementById('ksNewsStudio');if(d)d.open=true;">📰 News Prompts</a>
+    <a class="ks-nav-link" href="#ksnTabs" onclick="return window.ksnSetMode?ksnSetMode('news'):true;">📰 News Prompts</a>
+    <a class="ks-nav-link" id="ksInstallNav" href="#" style="display:none">📲 Install App</a>
     <a class="ks-nav-link primary" href="https://www.kspiderai.in" target="_blank" rel="noopener">All Tools</a>
   </div>
   <button class="hamburger" id="ksHamburger" aria-label="Toggle menu" aria-expanded="false">
@@ -1660,6 +1700,9 @@ details.ksn-wrap.ksv-theme::before{background:linear-gradient(90deg,#E74C3C,#9B5
 
   <!-- ═══════ CONTENT ═══════ -->
   <div class="ks-content">
+
+    <!-- view switch (new) -->
+    <div class="ksn-tabs" id="ksnTabs" role="tablist"><button type="button" class="ksn-tab on" data-m="classic" role="tab">🧩 Prompt Generator<small>Images · Blog · NotebookLM · Video · Music · SEO</small></button><button type="button" class="ksn-tab" data-m="news" role="tab">📰 News &amp; Current Affairs<small>Live news prompts for any topic / state</small></button></div>
 
     <!-- 📰 NEWS & CURRENT AFFAIRS PROMPT STUDIO (new) -->
     <details class="ksn-wrap" id="ksNewsStudio" open></details>
@@ -4944,7 +4987,7 @@ INBUILT_SHEETS.push(...KS_NEW_SHEETS,
 <div style="display:flex;justify-content:space-between"><div><h2>&#128214; How to use this tool</h2><p>Simple guide &mdash; 2 minute mein poora tool samajh jaiye.</p></div><button class="ks-gx" onclick="ksGC()">Close &#10005;</button></div>
 <h4>Quick start</h4><ol><li><b>Load data:</b> choose a dataset in the left panel &rarr; <em>Load Dataset</em>.</li><li><b>Select a record</b> from the list (use the search box to find fast).</li><li><b>Generate</b> the prompts you want.</li><li><b>Copy</b> a prompt and paste it in any AI tool (ChatGPT, Gemini, Canva AI&hellip;) &mdash; links are on each card.</li></ol>
 <h4>New helpers</h4><ul><li><b>&#9734; Save:</b> every prompt card has a Save button. Open <b>&#11088; Saved</b> (bottom-right) to copy, download or delete saved prompts.</li><li><b>Word count</b> is shown on each prompt so you know its length.</li><li><b>Shortcuts:</b> <b>?</b> guide &nbsp; <b>/</b> search records &nbsp; <b>Esc</b> close.</li></ul>
-<h4>New: News &amp; Video prompts</h4><ul><li><b>&#128240; News Prompt Studio:</b> pick topics (finance, stock market, tech, sports, politics, any state, world, entertainment, exams&hellip;), choose what to generate, press <em>Generate</em>, then copy the prompt into Gemini / ChatGPT / Copilot / Perplexity with <b>web search ON</b> to get today&rsquo;s live news content.</li><li><b>&#127909; Video prompts:</b> every prompt card has a <b>Video</b> button, and the <em>Video Prompt Studio</em> can create video prompts for all sections at once (Veo, Kling, Runway, Sora, Luma&hellip;).</li></ul>
+<h4>New: News &amp; Video prompts</h4><ul><li><b>&#128240; News Prompt Studio:</b> pick topics (finance, stock market, tech, sports, politics, any state, world, entertainment, exams&hellip;), choose what to generate, press <em>Generate</em>, then copy the prompt into Gemini / ChatGPT / Copilot / Perplexity with <b>web search ON</b> to get today&rsquo;s live news content.</li><li><b>&#127909; Video prompts:</b> every prompt card has a <b>Video</b> button, and the <em>Video Prompt Studio</em> can create video prompts for all sections at once (Veo, Kling, Runway, Sora, Luma&hellip;).</li><li><b>&#128242; Install as app:</b> press <em>Install App</em> in the top menu to add this tool to your phone, tablet or computer &mdash; no Play Store needed.</li></ul>
 <h4>Tips</h4><ul><li>Try different prompt types for the same record &mdash; each gives a new idea.</li><li>Set your profile / branding (if shown) to get ready-to-use prompts.</li><li>Not happy with the output in an AI tool? Paste the same prompt again for a fresh version.</li></ul>
 <h4>FAQ</h4><p><b>Is it free?</b> Yes, 100% free.<br><b>Where are saved prompts stored?</b> Only in your own browser.<br><b>Data not loading?</b> Check internet, refresh and load again.</p></div></div>
 <div class="ks-ov" id="ksSO" onclick="if(event.target===this)ksSC()"><div class="ks-bx"><div style="display:flex;justify-content:space-between"><div><h2>&#11088; Saved Prompts</h2><p id="ksSI"></p></div><button class="ks-gx" onclick="ksSC()">Close &#10005;</button></div><div id="ksSL" style="margin-top:10px"></div><div class="ks-gb"><button onclick="ksSD()">&#11015; Download all (.txt)</button><button class="o" onclick="ksSX()">&#128465; Clear all</button></div></div></div>
@@ -5495,6 +5538,11 @@ function initNews(){
       <button class="ks-btn ks-btn-outline" id="ksnCopyAll">📋 Copy All</button>
       <button class="ks-btn ks-btn-secondary" id="ksnDl">⬇️ Download .txt</button>
     </div>
+    <div class="ksn-box" style="border-color:rgba(155,89,182,.45)">
+      <div class="ksn-h">🧩 Is news se Images, Blog, NotebookLM, Video, Music, SEO… sab kuchh banao</div>
+      <p class="ksn-tip" style="margin-bottom:10px">Ye button aapke news selection ko <b>ek record</b> bana kar purane Prompt Generator me bhej deta hai — wahan ke <b>saare prompt types</b> (Instagram/YouTube images, Blog, NotebookLM video, Music, SEO, Ads…) isi news par chalte hain. AI tool me web search ON rakhna hai.</p>
+      <button class="ks-btn ks-btn-primary" id="ksnBridge" style="background:linear-gradient(135deg,#9B59B6,#E74C3C)">🧩 Open all prompt types for this news</button>
+    </div>
     <div class="ks-prompts-grid" id="ksnOut"></div>
   </div>`;
 
@@ -5520,6 +5568,7 @@ function initNews(){
   $('ksnWin').onchange = () => { $('ksnDateWrap').style.display = $('ksnWin').value === 'custom' ? '' : 'none'; save(); };
   ['ksnScope','ksnN','ksnLen','ksnTone','ksnLang','ksnTool','ksnMode'].forEach(id=>{ $(id).onchange = save; });
   $('ksnGen').onclick = generate;
+  $('ksnBridge').onclick = sendToClassic;
   $('ksnCopyAll').onclick = () => { if(!results.length){ toast('⚠️ Pehle generate karo'); return; } copy(joined()); toast('✅ All news prompts copied!'); };
   $('ksnDl').onclick = () => { if(!results.length){ toast('⚠️ Pehle generate karo'); return; } download('kspider-news-prompts.txt', 'K SPIDER AI — NEWS & CURRENT AFFAIRS PROMPT PACK\nGenerated: ' + new Date().toLocaleString('en-IN') + '\nwww.kspiderai.in | youtube.com/@KSpider4Kreation\n\n' + joined()); };
 
@@ -5676,11 +5725,133 @@ function generate(){
     card.querySelectorAll('.ksn-open').forEach(b=>b.onclick = () => { copy(text); window.open(b.dataset.u, '_blank', 'noopener'); });
     out.appendChild(card);
   });
+  const cta = document.createElement('div'); cta.className = 'ksn-note'; cta.style.gridColumn = '1/-1';
+  cta.innerHTML = '🧩 <b>Aur chahiye?</b> Isi news se Images, Blog, NotebookLM, Video, Music, SEO prompts bhi banao: <button class="ks-btn ks-btn-primary ks-btn-sm" style="margin-left:8px;background:linear-gradient(135deg,#9B59B6,#E74C3C)">Open all prompt types</button>';
+  cta.querySelector('button').onclick = sendToClassic; out.appendChild(cta);
   save();
   toast('⚡ ' + results.length + ' news prompt(s) ready' + (capped ? ' (first 40 shown)' : ''));
   if(out.scrollIntoView) out.scrollIntoView({behavior:'smooth', block:'start'});
 }
+
+/* ── View switch: classic Prompt Generator  <->  News Studio (classic UI stays untouched & default) ── */
+function setMode(m){
+  const content = document.querySelector('.ks-content'); if(!content) return;
+  content.classList.toggle('ksn-news', m === 'news');
+  document.querySelectorAll('#ksnTabs .ksn-tab').forEach(b=>b.classList.toggle('on', b.dataset.m === m));
+  if(m === 'news'){ const s = $('ksNewsStudio'); if(s) s.open = true; }
+}
+window.ksnSetMode = function(m){ setMode(m); const t = $('ksnTabs'); if(t && t.scrollIntoView) t.scrollIntoView({behavior:'smooth', block:'start'}); return false; };
+document.querySelectorAll('#ksnTabs .ksn-tab').forEach(b=>b.onclick = () => setMode(b.dataset.m));
+try{ if(/[?&]view=news\b/.test(location.search) || location.hash === '#ksNewsStudio') setMode('news'); }catch(e){}
+
+/* ── Bridge: news selection -> ONE record -> every existing prompt type (images, blog, NotebookLM, video, music, SEO…) ── */
+function cleanGroup(g){ return String(g).replace(/^[^A-Za-z]+/, '').replace(/\s*\(select one or more\)/i, '').replace(/^India — State \/ UT$/, 'State News'); }
+function sendToClassic(){
+  if(!sel.size && !$('ksnFocus').value.trim()){ toast('⚠️ Pehle kam se kam ek category select karo ya focus topic likho'); return; }
+  if(typeof selectRow !== 'function' || typeof renderDataList !== 'function'){ toast('⚠️ Prompt generator ready nahi hai, page refresh karo'); return; }
+  const o = readOpts();
+  const cats = sel.size ? Array.from(sel.values()) : [{e:'🔎', label:o.focus, hint:'', group:'Custom Topic'}];
+  const names = cats.map(c=>c.label);
+  const states = cats.filter(c=>/State \/ UT/.test(c.group) && c.label !== 'All India (National)').map(c=>c.label);
+  const title = o.focus || (names.slice(0, 3).join(', ') + (names.length > 3 ? ' & more' : ''));
+  const groups = Array.from(new Set(cats.map(c=>cleanGroup(c.group)))).slice(0, 3).join(' / ');
+  const row = {
+    'Topic': 'Live News: ' + title,
+    'Category': groups || 'News',
+    'News Date': o.today,
+    'Time Window': o.win,
+    'Region / Scope': (states.length ? states.join(', ') + ' · ' : '') + o.scope,
+    'Topics Covered': names.slice(0, 30).join(', '),
+    'Live News Research Instruction': 'FIRST use live web search / browsing to find the latest verified news (' + o.win + ') on: ' + names.slice(0, 30).join(', ') + (o.focus ? ' — focus: ' + o.focus : '') + '. ' + (o.x2 ? 'Confirm each story with 2+ reliable sources. ' : '') + 'Use only real facts (names, numbers, places, dates, scores) from that research — never invent anything. If you cannot browse the live web, say so and stop. THEN create the requested output from the top ' + o.n + ' verified stories.',
+    'Number of Stories': o.n,
+    'Description': 'Latest live news round-up — research and verify the facts first, then use them in the output.',
+    'Interesting Fact': 'Pick the most surprising verified fact from the live research.'
+  };
+  appState.sheetData = [row];
+  appState.columns = Object.keys(row);
+  appState.colTitle = 'Topic'; appState.colSub = 'Category'; appState.colYear = 'News Date';
+  appState.selectedIndex = -1; appState.selectedRow = null;
+  const fill = (id, withNone) => { const s = $(id); if(!s) return; s.innerHTML = (withNone ? '<option value="">— None —</option>' : '') + appState.columns.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join(''); };
+  fill('ksColTitle'); fill('ksColSub'); fill('ksColYear', true);
+  if($('ksColTitle')) $('ksColTitle').value = 'Topic'; if($('ksColSub')) $('ksColSub').value = 'Category'; if($('ksColYear')) $('ksColYear').value = 'News Date';
+  if($('ksColumnCard')) $('ksColumnCard').style.display = '';
+  if($('ksDataCard')) $('ksDataCard').style.display = '';
+  if($('ksSearch')) $('ksSearch').value = '';
+  setMode('classic');
+  renderDataList(); selectRow(0);
+  toast('✅ News record ready — ab saare prompt types niche generate ho gaye');
+  const ws = $('ksWorkspace'); if(ws && ws.scrollIntoView) ws.scrollIntoView({behavior:'smooth', block:'start'});
+}
 initNews();
+})();
+</script>
+
+<script id="ks-pwa-addon">
+/* ADD-ON — Install as an app (PWA): Android, iPhone/iPad, Windows, Mac, Linux, Chromebook — no Play Store needed */
+(function(){
+  if(window.__ksPwa) return; window.__ksPwa = 1;
+  var $ = function(id){ return document.getElementById(id); };
+  var ls = function(k, v){ try{ if(v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); }catch(e){} return null; };
+  var ua = navigator.userAgent || '';
+  var isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var isAndroid = /android/i.test(ua);
+  var isFirefox = /firefox|fxios/i.test(ua);
+  var isSafari = /safari/i.test(ua) && !/chrome|crios|android|edg/i.test(ua);
+  var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  var deferred = null;
+
+  /* 1) service worker (needs https or localhost) */
+  if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')){
+    window.addEventListener('load', function(){ navigator.serviceWorker.register('kspider-spg-sw.js').catch(function(){}); });
+  }
+
+  function toast(m){ try{ showToast(m); }catch(e){} }
+
+  /* 2) instructions dialog for browsers without a one-tap install */
+  function steps(){
+    if(isIOS) return ['Safari me yeh page kholo (Chrome/Edge iPhone par bhi chalta hai).','Neeche / upar <b>Share ⬆️</b> button dabao.','<b>“Add to Home Screen”</b> chuno → <b>Add</b>.','Home screen par <b>KSpider Prompts</b> app icon aa jayega.'];
+    if(isAndroid) return ['Chrome me <b>⋮ (menu)</b> kholo.','<b>“Install app”</b> ya <b>“Add to Home screen”</b> chuno.','<b>Install</b> dabao — app icon home screen par aa jayega.'];
+    if(isFirefox) return ['Firefox desktop app-install support nahi karta.','Is page ko <b>Chrome</b> ya <b>Edge</b> me kholo.','Address bar me <b>Install ⊕</b> icon dabao.'];
+    if(isSafari) return ['Mac Safari: menu me <b>File → Add to Dock…</b> chuno.','<b>Add</b> dabao — app Dock me aa jayega.'];
+    return ['Address bar ke right side me <b>Install ⊕</b> icon dhoondo (Chrome / Edge).','Ya browser menu <b>⋮ → Install K Spider… / Apps → Install this site as an app</b>.','<b>Install</b> dabao — app Start menu / Desktop par aa jayega.'];
+  }
+  function showHelp(){
+    var m = $('ksnInstModal');
+    if(!m){
+      m = document.createElement('div'); m.id = 'ksnInstModal'; m.className = 'ksn-modal';
+      m.innerHTML = '<div class="ksn-modal-box" role="dialog" aria-label="Install app"><button class="ks-gx" id="ksnInstX" style="float:right">Close ✕</button><h3>📲 Install K Spider AI app</h3><p class="ksn-tip" style="margin:6px 0 12px">Play Store ya App Store ki zaroorat nahi — seedha browser se install hota hai, mobile, tablet aur desktop sab par.</p><ol id="ksnInstSteps"></ol><p class="ksn-tip" style="margin-top:12px">✅ Install ke baad tool full-screen app ki tarah khulta hai aur naye updates apne aap aa jaate hain.</p></div>';
+      document.body.appendChild(m);
+      m.onclick = function(e){ if(e.target === m) m.classList.remove('on'); };
+      $('ksnInstX').onclick = function(){ m.classList.remove('on'); };
+    }
+    $('ksnInstSteps').innerHTML = steps().map(function(s){ return '<li>' + s + '</li>'; }).join('');
+    m.classList.add('on');
+  }
+  function install(){
+    if(deferred){
+      deferred.prompt();
+      deferred.userChoice.then(function(c){ deferred = null; if(c && c.outcome === 'accepted') toast('✅ App install ho raha hai…'); hideBanner(); }).catch(function(){});
+    } else showHelp();
+  }
+
+  /* 3) buttons */
+  var nav = $('ksInstallNav');
+  if(nav && !standalone){ nav.style.display = ''; nav.onclick = function(e){ e.preventDefault(); install(); }; }
+  var banner = null;
+  function hideBanner(){ if(banner){ banner.remove(); banner = null; } }
+  function showBanner(){
+    if(standalone || banner) return;
+    var t = +(ls('ks_pwa_dismiss') || 0); if(t && Date.now() - t < 7 * 864e5) return;
+    banner = document.createElement('div'); banner.className = 'ksn-pwa'; banner.setAttribute('role', 'region'); banner.setAttribute('aria-label', 'Install app');
+    banner.innerHTML = '<img src="kspider-spg-icon-192.png" alt="" width="44" height="44"><div class="ksn-pwa-t"><b>Install K Spider AI app</b><span>Mobile, tablet & desktop par — bina Play Store ke</span></div><button class="ks-btn ks-btn-primary ks-btn-sm" id="ksnPwaGo">📲 Install</button><button class="ksn-pwa-x" id="ksnPwaX" aria-label="Dismiss">✕</button>';
+    document.body.appendChild(banner);
+    $('ksnPwaGo').onclick = install;
+    $('ksnPwaX').onclick = function(){ ls('ks_pwa_dismiss', String(Date.now())); hideBanner(); };
+  }
+  window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); deferred = e; setTimeout(showBanner, 6000); });
+  window.addEventListener('appinstalled', function(){ deferred = null; hideBanner(); if(nav) nav.style.display = 'none'; toast('🎉 K Spider AI app install ho gaya!'); });
+  if(isIOS && !standalone) setTimeout(showBanner, 9000);       // iOS has no install event
+  window.ksInstallApp = install;
 })();
 </script>
 
