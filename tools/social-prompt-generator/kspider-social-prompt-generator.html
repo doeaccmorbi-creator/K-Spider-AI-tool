@@ -2765,39 +2765,82 @@ async function loadSheet(url, preColTitle='', preColSub='', preColYear=''){
   const csvUrl = url.includes('/pub?') ? url : sheetUrlToCSV(url);
   showStatus('ksSheetStatus','Loading data…','info');
   showProgress(15);
-  let text = '', success = false;
+  let text = '', success = false, fromCache = false;
 
   const enc = encodeURIComponent(csvUrl);
-  const sources = [
-    ['Google', csvUrl],
-    ['AllOrigins', `https://api.allorigins.win/raw?url=${enc}`],
-    ['AllOrigins JSON', `https://api.allorigins.win/get?url=${enc}`],
-    ['CorsProxy', `https://corsproxy.io/?${enc}`],
-    ['CodeTabs', `https://api.codetabs.com/v1/proxy?quest=${enc}`],
-  ];
   const failures = [];
-
-  for(let i=0; i<sources.length && !success; i++){
-    const [name, src] = sources[i];
-    showProgress(20 + i*12);
+  /* validate that the response is real sheet data (not an error / login / offline web page) */
+  const checkRaw = (name, raw) => {
+    if(name==='AllOrigins JSON'){ try{ raw = JSON.parse(raw).contents || ''; }catch(e){} }
+    const head = raw.replace(/^\uFEFF/,'').trimStart();
+    if(head.startsWith('<') || /<html[\s>]|<!doctype|<style[\s>]/i.test(head.slice(0,3000))){
+      const tt = head.match(/<title[^>]*>([^<]{0,60})/i);
+      throw new Error('web page' + (tt ? ' "'+tt[1].trim()+'"' : ''));
+    }
+    if(!head.includes('\n')) throw new Error('empty');
+    return head;
+  };
+  const grab = async (name, src, ms) => {
     const ctrl = new AbortController();
-    const tid = setTimeout(()=>ctrl.abort(), 15000);
+    const tid = setTimeout(()=>ctrl.abort(), ms);
     try{
       const r = await fetch(src, {cache:'no-store', signal:ctrl.signal});
-      if(!r.ok){ failures.push(`${name}: HTTP ${r.status}`); continue; }
-      let raw = await r.text();
-      if(name==='AllOrigins JSON'){ try{ raw = JSON.parse(raw).contents || ''; }catch(e){} }
-      const head = raw.replace(/^\uFEFF/,'').trimStart();
-      // A web page (error / login / offline page) is NOT sheet data
-      if(head.startsWith('<') || /<html[\s>]|<!doctype|<style[\s>]/i.test(head.slice(0,3000))){
-        const t = head.match(/<title[^>]*>([^<]{0,60})/i);
-        failures.push(`${name}: web page${t ? ' "'+t[1].trim()+'"' : ''}`);
-        continue;
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      return checkRaw(name, await r.text());
+    }catch(e){
+      throw new Error(e.name==='AbortError' ? 'timeout' : (e.name==='TypeError' ? 'blocked' : e.message));
+    }finally{ clearTimeout(tid); }
+  };
+  /* saved copy of the last successful load (mobile / weak network fallback) */
+  let h = 5381; for(let k=0;k<csvUrl.length;k++){ h = ((h<<5)+h+csvUrl.charCodeAt(k))|0; }
+  const cacheKey = 'ks_sheetcache_' + (h>>>0).toString(36);
+
+  /* 1) Google directly — 2 quick attempts (the first request on mobile data often fails) */
+  for(let n=0; n<2 && !success; n++){
+    showProgress(18 + n*10);
+    try{ text = await grab('Google', csvUrl, 10000); success = true; }
+    catch(e){ if(n===1) failures.push('Google: '+e.message); else await new Promise(r=>setTimeout(r,700)); }
+  }
+  /* 2) CORS proxies — all in parallel, first valid answer wins (no more waiting for each one in turn) */
+  if(!success){
+    showProgress(40);
+    const myProxy = (typeof window.KS_SHEET_PROXY==='string' && window.KS_SHEET_PROXY) ? window.KS_SHEET_PROXY : '';
+    const proxies = [
+      ['AllOrigins', `https://api.allorigins.win/raw?url=${enc}`],
+      ['AllOrigins JSON', `https://api.allorigins.win/get?url=${enc}`],
+      ['CorsProxy', `https://corsproxy.io/?url=${enc}`],
+      ['CodeTabs', `https://api.codetabs.com/v1/proxy?quest=${enc}`],
+      ['ThingProxy', `https://thingproxy.freeboard.io/fetch/${csvUrl}`]
+    ];
+    if(myProxy) proxies.unshift(['KSProxy', myProxy + enc]);
+    try{
+      text = await new Promise((resolve, reject)=>{
+        let left = proxies.length;
+        proxies.forEach(([name, src])=>{
+          grab(name, src, 14000).then(resolve, e=>{ failures.push(name+': '+e.message); if(--left===0) reject(new Error('all failed')); });
+        });
+      });
+      success = true;
+    }catch(e){}
+  }
+  /* 3) last saved copy */
+  if(!success){
+    try{
+      const c = JSON.parse(localStorage.getItem(cacheKey) || 'null');
+      if(c && c.t && c.t.includes('\n')){ text = c.t; success = true; fromCache = true; failures.push('saved copy used'); }
+    }catch(e){}
+  } else {
+    try{
+      if(text.length < 3500000){
+        localStorage.setItem(cacheKey, JSON.stringify({t:text, at:Date.now()}));
+        /* keep at most 6 saved sheets */
+        const keys = Object.keys(localStorage).filter(k=>k.indexOf('ks_sheetcache_')===0);
+        if(keys.length > 6){
+          keys.map(k=>{ let at=0; try{ at=JSON.parse(localStorage.getItem(k)).at||0; }catch(e){} return [k,at]; })
+              .sort((x,y)=>x[1]-y[1]).slice(0, keys.length-6).forEach(x=>localStorage.removeItem(x[0]));
+        }
       }
-      if(head.includes('\n')){ text = head; success = true; }
-      else failures.push(`${name}: empty`);
-    }catch(e){ failures.push(`${name}: ${e.name==='AbortError' ? 'timeout' : 'blocked'}`); }
-    finally{ clearTimeout(tid); }
+    }catch(e){ /* storage full or blocked — ignore */ }
   }
 
   showProgress(80);
@@ -2814,6 +2857,10 @@ async function loadSheet(url, preColTitle='', preColSub='', preColYear=''){
     link.textContent = 'Sheet link check karein';
     link.style.cssText = 'text-decoration:underline;color:inherit;white-space:nowrap';
     document.getElementById('ksSheetStatus').appendChild(link);
+    const rb = document.createElement('button');
+    rb.textContent = '🔄 Retry'; rb.className = 'ks-btn ks-btn-secondary ks-btn-sm'; rb.style.marginLeft = '10px';
+    rb.onclick = () => loadSheet(url, preColTitle, preColSub, preColYear);
+    document.getElementById('ksSheetStatus').appendChild(rb);
     return;
   }
 
@@ -2823,7 +2870,8 @@ async function loadSheet(url, preColTitle='', preColSub='', preColYear=''){
     appState.sheetData = data;
     appState.columns = columns;
     showProgress(100);
-    showStatus('ksSheetStatus',`✅ Loaded ${data.length} records, ${columns.length} columns`,'success');
+    if(fromCache) showStatus('ksSheetStatus',`⚠️ Internet / Google se data fetch nahi hua — last saved copy se ${data.length} records load hue`,'warning');
+    else showStatus('ksSheetStatus',`✅ Loaded ${data.length} records, ${columns.length} columns`,'success');
     // For exam sheets with empty colTitle, auto-detect from first row
     let finalColTitle = preColTitle, finalColSub = preColSub, finalColYear = preColYear;
     if(!finalColTitle){
