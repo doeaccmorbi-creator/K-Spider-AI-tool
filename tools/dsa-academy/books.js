@@ -18,7 +18,8 @@ var BOOKS={
     14:'Breathing and Exchange of Gases',15:'Body Fluids and Circulation',16:'Digestion and Absorption',
     17:'Excretory Products and their Elimination',18:'Locomotion and Movement',19:'Neural Control and Coordination',
     20:'Chemical Coordination and Integration'} },
-  Chemistry:{ cls:'Class 11', titles:{} },
+  Chemistry:{ cls:'Class 11', titles:{
+    1:'Some Basic Concepts of Chemistry',2:'Structure of Atom',3:'Classification of Elements and Periodicity in Properties',4:'Chemical Bonding and Molecular Structure',5:'States of Matter',6:'Thermodynamics',7:'Equilibrium',8:'Redox Reactions',9:'Hydrogen',10:'The s-Block Elements',11:'The p-Block Elements (Group 13 and 14)',12:'Organic Chemistry: Some Basic Principles and Techniques',13:'Hydrocarbons',14:'Environmental Chemistry'} },
   Physics:{ cls:'Class 11', titles:{} },
   Physics12:{ label:'Physics 12', cls:'Class 12', titles:{
     1:'Electric Charges and Fields',2:'Electrostatic Potential and Capacitance',3:'Current Electricity',4:'Moving Charges and Magnetism',5:'Magnetism and Matter',6:'Electromagnetic Induction',7:'Alternating Current',8:'Electromagnetic Waves',9:'Ray Optics and Optical Instruments',10:'Wave Optics',11:'Dual Nature of Radiation and Matter',12:'Atoms',13:'Nuclei',14:'Semiconductor Electronics',15:'Communication Systems (Reference)',16:'Experimental Skills'} }
