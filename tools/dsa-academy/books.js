@@ -19,7 +19,9 @@ var BOOKS={
     17:'Excretory Products and their Elimination',18:'Locomotion and Movement',19:'Neural Control and Coordination',
     20:'Chemical Coordination and Integration'} },
   Chemistry:{ cls:'Class 11', titles:{} },
-  Physics:{ cls:'Class 11', titles:{} }
+  Physics:{ cls:'Class 11', titles:{} },
+  Physics12:{ label:'Physics 12', cls:'Class 12', titles:{
+    1:'Electric Charges and Fields',2:'Electrostatic Potential and Capacitance',3:'Current Electricity',4:'Moving Charges and Magnetism',5:'Magnetism and Matter',6:'Electromagnetic Induction',7:'Alternating Current',8:'Electromagnetic Waves',9:'Ray Optics and Optical Instruments',10:'Wave Optics',11:'Dual Nature of Radiation and Matter',12:'Atoms',13:'Nuclei',14:'Semiconductor Electronics',15:'Communication Systems (Reference)',16:'Experimental Skills'} }
 };
 var KINDS=[['Practice_Book','📝','Practice Book'],['Rank_Booster','🚀','Rank Booster']];
 var B={sub:'Biology',busy:'',q:''};
@@ -56,10 +58,10 @@ window.renderBooks=function(){
   var u=me(); if(!u) return renderAuth();
   var d=BOOKS[B.sub], n=Object.keys(d.titles).length, can=isPrem()||isStaff();
   var tabs=Object.keys(BOOKS).map(function(s){ var c=Object.keys(BOOKS[s].titles).length;
-    return '<button class="btn btn-sm '+(s===B.sub?'btn-gold':'btn-outline')+'" onclick="booksSub(\''+s+'\')">'+s+(c?'':' · soon')+'</button>'; }).join(' ');
+    return '<button class="btn btn-sm '+(s===B.sub?'btn-gold':'btn-outline')+'" onclick="booksSub(\''+s+'\')">'+(BOOKS[s].label||s)+(c?'':' · soon')+'</button>'; }).join(' ');
   var lock=can?'':'<div class="card" style="padding:16px 18px;margin-bottom:16px;border:1px solid var(--gold-500,#d4a62a)"><b>⭐ Premium feature</b><div style="font-size:13.5px;color:var(--muted);margin-top:4px;line-height:1.6">Chapter 1 Practice Book is a free sample. Unlock Premium to download every chapter\'s Practice Book and Rank Booster.</div><button class="btn btn-gold btn-sm" style="margin-top:10px" onclick="go(\'plans\')">Unlock with Premium →</button></div>';
   var q=B.q.toLowerCase(), rows='';
-  if(!n){ rows='<div class="card" style="padding:34px;text-align:center"><div style="font-size:32px;margin-bottom:8px">📚</div><div style="font-size:14px;color:var(--muted)">'+esc(B.sub)+' books are coming soon.</div></div>'; }
+  if(!n){ rows='<div class="card" style="padding:34px;text-align:center"><div style="font-size:32px;margin-bottom:8px">📚</div><div style="font-size:14px;color:var(--muted)">'+esc(d.label||B.sub)+' books are coming soon.</div></div>'; }
   else Object.keys(d.titles).forEach(function(ch){
     var t=d.titles[ch]; if(q&&(t+' chapter '+ch).toLowerCase().indexOf(q)<0) return;
     var btns=btnsFor(B.sub,ch);
