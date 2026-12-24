@@ -44,7 +44,7 @@ export async function onRequest(context) {
   const uid = pl.user_id || pl.sub;
   const file = decodeURIComponent(url.pathname.split('/').pop());
   const isTeacher = /Teacher_Edition/i.test(file);
-  const isSample = /^Chapter1_Practice_Book\.docx$/i.test(file);
+  const isSample = /^(Chapter1_Practice_Book|Maths_Ch1_[A-Za-z]+_PracticeBook)\.docx$/i.test(file);
 
   const me = await fsGet('users/' + encodeURIComponent(uid), tok);      // Firestore rules: a user can read only their own profile
   if (!me) return deny(401, 'Session expired. Please log in again.');
