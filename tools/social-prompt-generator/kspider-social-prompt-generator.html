@@ -1318,6 +1318,94 @@ button,.ks-btn,.ksn-pill,.ksn-tab,.ks-option-chip{-webkit-tap-highlight-color:tr
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 
+<style id="ks-mobile-app-addon">
+/* ═══ ADD-ON: 📱 Mobile app experience (phones ≤768px only — desktop & tablet layouts untouched) ═══ */
+.ksm-nav,.ksm-sheet,.ksm-back,.ksm-filter{display:none}
+@keyframes ksmIn{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes ksmNavIn{from{opacity:0;transform:translateY(70px)}to{opacity:1;transform:none}}
+@keyframes ksmPulse{0%{box-shadow:0 8px 22px rgba(232,82,10,.55),0 0 0 0 rgba(232,82,10,.55)}70%{box-shadow:0 8px 22px rgba(232,82,10,.55),0 0 0 16px rgba(232,82,10,0)}100%{box-shadow:0 8px 22px rgba(232,82,10,.55),0 0 0 0 rgba(232,82,10,0)}}
+@keyframes ksmShine{0%{background-position:0% 50%}100%{background-position:220% 50%}}
+@keyframes ksmPop{0%{transform:scale(.88)}55%{transform:scale(1.07)}100%{transform:scale(1)}}
+@keyframes ksmRip{to{transform:scale(3.2);opacity:0}}
+@media (max-width:768px){
+  html{scroll-behavior:smooth;scroll-padding-top:72px}
+  body{padding-bottom:calc(98px + env(safe-area-inset-bottom))}
+
+  /* ── floating glass bottom navigation ── */
+  .ksm-nav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));height:64px;z-index:880;padding:6px;border-radius:26px;background:rgba(18,14,40,.8);-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6);border:1px solid rgba(255,255,255,.1);box-shadow:0 16px 44px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.08);animation:ksmNavIn .7s cubic-bezier(.2,.9,.3,1.15) both}
+  .ksm-nav button{background:none;border:0;color:var(--text-3);font:600 10px var(--font-body);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative;z-index:1;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color .25s}
+  .ksm-nav button .ic{font-size:20px;line-height:1;transition:transform .35s cubic-bezier(.3,1.7,.5,1)}
+  .ksm-nav button.on{color:var(--text-1)}
+  .ksm-nav button.on .ic{transform:translateY(-2px) scale(1.2)}
+  .ksm-nav button:active .ic{transform:scale(.8)}
+  .ksm-ind{position:absolute;top:6px;bottom:6px;left:6px;width:calc((100% - 12px)/5);border-radius:20px;background:linear-gradient(135deg,rgba(232,82,10,.3),rgba(0,212,255,.15));border:1px solid rgba(232,82,10,.4);transform:translateX(calc(var(--i,0)*100%));transition:transform .45s cubic-bezier(.3,1.35,.5,1),opacity .25s;z-index:0;pointer-events:none}
+  .ksm-nav[data-i="2"] .ksm-ind{opacity:0}
+  .ksm-nav .ksm-center .ic{width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#ff8a3d);display:flex;align-items:center;justify-content:center;margin-top:-30px;font-size:24px;color:#fff;border:3px solid #120e28;animation:ksmPulse 2.3s infinite}
+  .ksm-nav .ksm-center .lb{color:var(--accent);margin-top:1px;font-weight:700}
+  .ksm-nav .ksm-center:active .ic{transform:scale(.88)}
+
+  /* ── bottom sheet (More) ── */
+  .ksm-back{display:block;position:fixed;inset:0;background:rgba(0,0,0,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);z-index:1190;opacity:0;pointer-events:none;transition:opacity .3s}
+  .ksm-back.on{opacity:1;pointer-events:auto}
+  .ksm-sheet{display:block;position:fixed;left:0;right:0;bottom:0;z-index:1200;background:linear-gradient(180deg,#1a1538,#120e28);border-top:1px solid var(--border-accent);border-radius:28px 28px 0 0;padding:10px 16px calc(22px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .45s cubic-bezier(.2,.9,.3,1);box-shadow:0 -20px 60px rgba(0,0,0,.6)}
+  .ksm-sheet.on{transform:none}
+  .ksm-grab{width:42px;height:5px;border-radius:5px;background:rgba(255,255,255,.2);margin:0 auto 14px}
+  .ksm-sheet h4{font-family:var(--font-display);font-size:14px;color:var(--text-1);margin:0 0 12px 4px}
+  .ksm-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .ksm-grid button{background:var(--bg-card);border:1px solid var(--border);border-radius:18px;color:var(--text-2);font:600 11px var(--font-body);padding:14px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;transition:transform .2s,border-color .2s}
+  .ksm-grid button .ic{font-size:24px}
+  .ksm-grid button:active{transform:scale(.94);border-color:var(--accent)}
+
+  /* ── premium animated buttons ── */
+  .ks-btn,.ksn-pill,.ksn-tab,.ks-prompt-copy-btn,.ks-tab,.ksn-open{position:relative;overflow:hidden;transition:transform .18s cubic-bezier(.3,1.5,.5,1),box-shadow .25s,border-color .25s,background-color .25s}
+  .ks-btn:active,.ksn-pill:active,.ksn-tab:active,.ks-prompt-copy-btn:active,.ks-tab:active,.ksn-open:active{transform:scale(.94)}
+  .ks-btn-primary{background-image:linear-gradient(110deg,var(--accent) 0%,#ff8a3d 40%,var(--accent) 80%);background-size:220% 100%;animation:ksmShine 3.4s linear infinite;box-shadow:0 8px 24px rgba(232,82,10,.38)}
+  .ksn-pill.on{animation:ksmPop .4s cubic-bezier(.3,1.6,.5,1)}
+  .ksm-rip{position:absolute;border-radius:50%;width:70px;height:70px;margin:-35px 0 0 -35px;background:rgba(255,255,255,.35);transform:scale(0);animation:ksmRip .6s ease-out forwards;pointer-events:none}
+  #ksWorkspace,#ksNewsStudio,#ksEmptyState{animation:ksmIn .4s both cubic-bezier(.2,.8,.2,1)}
+  .ks-prompt-card{animation:ksmIn .45s both cubic-bezier(.2,.8,.2,1)}
+  .ks-prompt-card:nth-child(2){animation-delay:.05s}.ks-prompt-card:nth-child(3){animation-delay:.1s}.ks-prompt-card:nth-child(4){animation-delay:.15s}
+
+  /* ── sidebar cards become accordions ── */
+  .ksm-acc>.ks-card-title{cursor:pointer;position:relative;padding-right:28px;margin-bottom:14px;-webkit-tap-highlight-color:transparent;user-select:none}
+  .ksm-acc>.ks-card-title::after{content:'›';position:absolute;right:2px;top:50%;font-size:22px;line-height:1;transform:translateY(-52%) rotate(90deg);transition:transform .35s cubic-bezier(.3,1.5,.5,1);color:var(--accent2)}
+  .ksm-acc.ksm-closed>.ks-card-title{margin-bottom:0}
+  .ksm-acc.ksm-closed>.ks-card-title::after{transform:translateY(-52%) rotate(0)}
+  .ksm-acc.ksm-closed>*:not(.ks-card-title){display:none!important}
+  .ksm-acc:not(.ksm-closed)>*:not(.ks-card-title){animation:ksmIn .3s both}
+
+  /* ── fast select: big tap targets, swipe rows ── */
+  body #ksPromptCheckboxes{grid-template-columns:1fr 1fr!important;max-height:none!important;overflow:visible!important;gap:8px!important}
+  body #ksPromptCheckboxes label{padding:12px 10px!important;border-radius:14px!important;font-size:12px!important;min-height:46px}
+  body #ksPromptCheckboxes label:has(input:checked){background:linear-gradient(135deg,rgba(232,82,10,.22),rgba(0,212,255,.08))!important;border-color:var(--accent)!important;box-shadow:0 0 0 1px rgba(232,82,10,.3);animation:ksmPop .35s cubic-bezier(.3,1.6,.5,1)}
+  body #ksPromptCheckboxes input[type=checkbox]{width:18px!important;height:18px!important}
+  .ksm-hscroll,.ks-prompt-tabs,#ksnPresets{flex-wrap:nowrap!important;overflow-x:auto!important;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;scrollbar-width:none;padding-bottom:4px;max-width:100%}
+  .ksm-hscroll::-webkit-scrollbar,.ks-prompt-tabs::-webkit-scrollbar,#ksnPresets::-webkit-scrollbar{display:none}
+  .ksm-hscroll>*,.ks-prompt-tabs>*,#ksnPresets>*{flex-shrink:0;scroll-snap-align:start}
+  .ksm-filter{display:block;margin-bottom:8px}
+  .ks-input,.ks-select,select,input[type=text],input[type=search],textarea{font-size:16px!important;min-height:46px;border-radius:14px!important}
+  .ks-data-item{padding:13px 12px!important;border-radius:14px!important}
+  .ks-btn{min-height:46px;border-radius:14px}
+  .ks-btn-sm{min-height:38px}
+  .ks-prompt-copy-btn{min-height:40px;padding:8px 14px}
+  .ks-prompt-text{font-size:11.5px!important;max-height:200px!important}
+  .ksn-cats{max-height:42vh}
+  .ksn-wrap>summary{font-size:14px}
+  .ksn-tabs{position:sticky;top:64px;z-index:30;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);background:rgba(18,14,40,.85)}
+  .ksn-tab{min-width:0;flex:1;padding:10px 10px}
+  .ksn-tab small{display:none}
+
+  /* ── keep floating things above the nav ── */
+  #ksHelpB,#ksSavB{display:none!important}
+  #ksTopB{bottom:calc(88px + env(safe-area-inset-bottom))!important;right:16px!important}
+  .ks-toast{bottom:calc(88px + env(safe-area-inset-bottom))!important}
+  .ksn-pwa{bottom:calc(88px + env(safe-area-inset-bottom))!important;right:12px!important}
+  .ks-hero{padding:22px 14px 14px}
+  .ks-generate-bar{position:relative;overflow:hidden}
+}
+@media (max-width:768px) and (display-mode:standalone){.ks-nav{padding-top:env(safe-area-inset-top);height:calc(60px + env(safe-area-inset-top))}}
+</style>
+
 </head>
 <body>
 <noscript><p>Free AI prompt generator: 21 prompt types for images, video, music, blogs &amp; SEO, plus live news &amp; current-affairs prompts. Install it as an app.</p><p>Key features:</p><ul><li>21 prompt types from your own data</li><li>Load data from a Google Sheet / dataset</li><li>Image, video, music, text &amp; copy, SEO and social prompts</li><li>Music Studio: advanced song generator</li><li>Links to 15+ AI tools</li><li>Save prompts and profiles</li><li>Step-by-step in-app guide</li></ul><p><a href="https://kspiderai.in/">K Spider AI — all free tools</a></p></noscript>
@@ -5791,7 +5879,7 @@ function setMode(m){
 }
 window.ksnSetMode = function(m){ setMode(m); const t = $('ksnTabs'); if(t && t.scrollIntoView) t.scrollIntoView({behavior:'smooth', block:'start'}); return false; };
 document.querySelectorAll('#ksnTabs .ksn-tab').forEach(b=>b.onclick = () => setMode(b.dataset.m));
-try{ if(/[?&]view=news\b/.test(location.search) || location.hash === '#ksNewsStudio') setMode('news'); }catch(e){}
+try{ if(/[?&]view=news\b/.test(location.search) || location.hash === '#ksNewsStudio') setMode('news'); else if(localStorage.getItem('ksn_open_view') === 'news'){ localStorage.removeItem('ksn_open_view'); setMode('news'); } }catch(e){}
 
 /* ── Bridge: news selection -> ONE record -> every existing prompt type (images, blog, NotebookLM, video, music, SEO…) ── */
 function cleanGroup(g){ return String(g).replace(/^[^A-Za-z]+/, '').replace(/\s*\(select one or more\)/i, '').replace(/^India — State \/ UT$/, 'State News'); }
@@ -5901,6 +5989,191 @@ initNews();
   window.addEventListener('appinstalled', function(){ deferred = null; hideBanner(); if(nav) nav.style.display = 'none'; toast('🎉 K Spider AI app install ho gaya!'); });
   if(isIOS && !standalone) setTimeout(showBanner, 9000);       // iOS has no install event
   window.ksInstallApp = install;
+})();
+</script>
+
+<!-- 📱 mobile app shell (visible only on phones) -->
+<nav class="ksm-nav" id="ksmNav" data-i="0" aria-label="App navigation">
+  <i class="ksm-ind" id="ksmInd"></i>
+  <button type="button" data-t="data" class="on"><span class="ic">📊</span><span class="lb">Data</span></button>
+  <button type="button" data-t="style"><span class="ic">🎨</span><span class="lb">Style</span></button>
+  <button type="button" data-t="gen" class="ksm-center" aria-label="Generate"><span class="ic">⚡</span><span class="lb">Generate</span></button>
+  <button type="button" data-t="news"><span class="ic">📰</span><span class="lb">News</span></button>
+  <button type="button" data-t="more"><span class="ic">☰</span><span class="lb">More</span></button>
+</nav>
+<div class="ksm-back" id="ksmBack"></div>
+<div class="ksm-sheet" id="ksmSheet" role="dialog" aria-label="More options">
+  <div class="ksm-grab"></div>
+  <h4>⚡ Quick actions</h4>
+  <div class="ksm-grid">
+    <button type="button" data-a="all"><span class="ic">☑️</span>Select all prompts</button>
+    <button type="button" data-a="video"><span class="ic">🎥</span>Video studio</button>
+    <button type="button" data-a="profile"><span class="ic">👤</span>My profile</button>
+    <button type="button" data-a="saved"><span class="ic">⭐</span>Saved prompts</button>
+    <button type="button" data-a="guide"><span class="ic">📖</span>Full guide</button>
+    <button type="button" data-a="install"><span class="ic">📲</span>Install app</button>
+    <button type="button" data-a="top"><span class="ic">🔝</span>Go to top</button>
+    <button type="button" data-a="home"><span class="ic">🏠</span>K Spider home</button>
+    <button type="button" data-a="share"><span class="ic">🔗</span>Share tool</button>
+  </div>
+</div>
+
+<script id="ks-mobile-app-addon-js">
+/* ADD-ON — mobile app shell: bottom nav, accordions, quick actions, haptics, ripple, dataset search (phones ≤768px) */
+(function(){
+  if(window.__ksMobile) return; window.__ksMobile = 1;
+  var $ = function(id){ return document.getElementById(id); };
+  var mq = window.matchMedia ? window.matchMedia('(max-width:768px)') : {matches:false, addEventListener:function(){}, addListener:function(){}};
+  var isM = function(){ return !!mq.matches; };
+  var toast = function(m){ try{ showToast(m); }catch(e){} };
+  var buzz = function(ms){ try{ if(navigator.vibrate) navigator.vibrate(ms || 8); }catch(e){} };
+  var nav = $('ksmNav'), ind = $('ksmInd'), sheet = $('ksmSheet'), back = $('ksmBack');
+  if(!nav) return;
+
+  /* helpers */
+  function cardByTitle(txt){
+    var ts = document.querySelectorAll('.ks-sidebar .ks-card-title');
+    for(var i = 0; i < ts.length; i++){ if(ts[i].textContent.indexOf(txt) > -1) return ts[i].parentElement; }
+    return null;
+  }
+  var styleCard = cardByTitle('Prompt Style Options'), profileCard = cardByTitle('Your Profile'), colCard = $('ksColumnCard');
+  if(styleCard) styleCard.id = styleCard.id || 'ksStyleCard';
+  if(profileCard) profileCard.id = profileCard.id || 'ksProfileCard';
+  var visible = function(el){ return !!el && el.style.display !== 'none' && el.offsetParent !== null; };
+  function goTo(el, block){
+    if(!el) return;
+    var y = el.getBoundingClientRect().top + window.pageYOffset - 70;
+    try{ window.scrollTo({top:Math.max(0,y), behavior:'smooth'}); }catch(e){ window.scrollTo(0, Math.max(0,y)); }
+  }
+  function openAcc(card){ if(card && card.classList.contains('ksm-closed')) card.classList.remove('ksm-closed'); }
+
+  /* 1) accordions for the sidebar cards (style & profile & column mapping start closed) */
+  [styleCard, profileCard, colCard, $('ksSheetCard'), $('ksDataCard')].forEach(function(c){
+    if(!c) return; var t = c.querySelector('.ks-card-title'); if(!t) return;
+    c.classList.add('ksm-acc');
+    if(c === styleCard || c === profileCard || c === colCard) c.classList.add('ksm-closed');
+    t.addEventListener('click', function(e){
+      if(!isM()) return;
+      if(e.target.closest && e.target.closest('a,button,input,select')) return;
+      c.classList.toggle('ksm-closed'); buzz(6);
+    });
+  });
+
+  /* 2) bottom navigation */
+  var order = ['data','style','gen','news','more'];
+  function setActive(t){
+    var i = order.indexOf(t); if(i < 0) return;
+    nav.setAttribute('data-i', i); nav.style.setProperty('--i', i);
+    nav.querySelectorAll('button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-t') === t); });
+  }
+  var inNews = function(){ var c = document.querySelector('.ks-content'); return !!c && c.classList.contains('ksn-news'); };
+  function toClassic(){ if(inNews() && window.ksnSetMode) window.ksnSetMode('classic'); }
+  function generate(){
+    if(inNews()){ var g = $('ksnGen'); if(g){ g.click(); } return; }
+    var ws = $('ksWorkspace');
+    if(!visible(ws)){
+      toast('📋 Pehle dataset load karke ek record select karo');
+      setActive('data'); goTo($('ksSheetCard')); return;
+    }
+    var b = $('ksGenerateAll'); if(b) b.click();
+    setTimeout(function(){ goTo($('ksPromptTabs') || $('ksPromptsGrid')); }, 450);
+  }
+  nav.addEventListener('click', function(e){
+    var b = e.target.closest ? e.target.closest('button[data-t]') : null; if(!b) return;
+    var t = b.getAttribute('data-t'); buzz(10);
+    if(t === 'data'){ toClassic(); setActive('data'); var dc = $('ksDataCard'); goTo(visible(dc) ? dc : $('ksSheetCard')); }
+    else if(t === 'style'){ toClassic(); setActive('style'); openAcc(styleCard); setTimeout(function(){ goTo(styleCard); }, 60); }
+    else if(t === 'gen'){ generate(); }
+    else if(t === 'news'){ setActive('news'); if(window.ksnSetMode) window.ksnSetMode('news'); }
+    else if(t === 'more'){ openSheet(); }
+  });
+
+  /* 3) "More" bottom sheet */
+  function openSheet(){ sheet.classList.add('on'); back.classList.add('on'); }
+  function closeSheet(){ sheet.classList.remove('on'); back.classList.remove('on'); }
+  back.addEventListener('click', closeSheet);
+  (function(){ var y0 = null; sheet.addEventListener('touchstart', function(e){ y0 = e.touches[0].clientY; }, {passive:true});
+    sheet.addEventListener('touchmove', function(e){ if(y0 !== null && e.touches[0].clientY - y0 > 70){ y0 = null; closeSheet(); } }, {passive:true}); })();
+  sheet.addEventListener('click', function(e){
+    var b = e.target.closest ? e.target.closest('button[data-a]') : null; if(!b) return;
+    var a = b.getAttribute('data-a'); buzz(10); closeSheet();
+    setTimeout(function(){
+      if(a === 'all'){ toClassic(); var s = $('ksSelectAll'); if(visible($('ksWorkspace')) && s){ s.click(); goTo($('ksPromptCheckboxes')); } else toast('📋 Pehle ek record select karo'); }
+      else if(a === 'video'){ toClassic(); var v = $('ksVidStudio'); if(visible($('ksWorkspace')) && v){ v.open = true; goTo(v); } else toast('📋 Pehle ek record select karo'); }
+      else if(a === 'profile'){ toClassic(); openAcc(profileCard); setTimeout(function(){ goTo(profileCard); }, 60); }
+      else if(a === 'saved'){ var sv = $('ksSavB'); if(sv) sv.click(); }
+      else if(a === 'guide'){ try{ ksGO(); }catch(err){} }
+      else if(a === 'install'){ if(window.ksInstallApp) window.ksInstallApp(); }
+      else if(a === 'top'){ window.scrollTo({top:0, behavior:'smooth'}); }
+      else if(a === 'home'){ window.location.href = 'https://www.kspiderai.in'; }
+      else if(a === 'share'){
+        var d = {title:'K Spider AI — Social Media Prompt Generator', text:'Free AI prompt generator: images, video, news & SEO prompts', url:location.href.split('#')[0].split('?')[0]};
+        if(navigator.share){ navigator.share(d).catch(function(){}); }
+        else if(navigator.clipboard){ navigator.clipboard.writeText(d.url).then(function(){ toast('🔗 Link copy ho gaya'); }); }
+      }
+    }, 120);
+  });
+
+  /* 4) highlight the nav tab that matches where the user is scrolling */
+  var tick = false;
+  function onScroll(){
+    if(tick || !isM()) return; tick = true;
+    requestAnimationFrame(function(){
+      tick = false;
+      if(inNews()){ setActive('news'); return; }
+      var y = window.pageYOffset + 140, sc = styleCard ? styleCard.getBoundingClientRect().top + window.pageYOffset : 1e9;
+      var ws = $('ksWorkspace'), wy = visible(ws) ? ws.getBoundingClientRect().top + window.pageYOffset : 1e9;
+      if(y >= wy - 40) setActive('gen'); else if(y >= sc - 30) setActive('style'); else setActive('data');
+    });
+  }
+  window.addEventListener('scroll', onScroll, {passive:true});
+  var cont = document.querySelector('.ks-content');
+  if(cont && window.MutationObserver) new MutationObserver(onScroll).observe(cont, {attributes:true, attributeFilter:['class']});
+
+  /* 5) after choosing a record on a phone, jump straight to the prompt area */
+  var list = $('ksDataList');
+  if(list) list.addEventListener('click', function(e){
+    if(!isM() || !(e.target.closest && e.target.closest('.ks-data-item'))) return;
+    buzz(12);
+    setTimeout(function(){ var p = $('ksPreview'); if(visible($('ksWorkspace')) && p) goTo(p); }, 420);
+  });
+
+  /* 6) swipe rows for the quick-select buttons */
+  var sa = $('ksSelectAll'); if(sa && sa.parentElement) sa.parentElement.classList.add('ksm-hscroll');
+
+  /* 7) search box for the long dataset list */
+  var sel = $('ksInbuiltSheet');
+  if(sel && sel.parentElement){
+    var box = document.createElement('input'); box.type = 'search'; box.className = 'ks-input ksm-filter'; box.id = 'ksmSheetFilter';
+    box.placeholder = '🔍 Dataset search (e.g. neet, song, physics)…'; box.autocomplete = 'off';
+    sel.parentElement.insertBefore(box, sel);
+    var snap = null;
+    box.addEventListener('input', function(){
+      if(!snap){ snap = Array.prototype.map.call(sel.options, function(o){ return [o.value, o.textContent]; }); }
+      var q = box.value.trim().toLowerCase(), keep = sel.value;
+      var hit = snap.filter(function(o){ return !o[0] ? !q : (!q || o[1].toLowerCase().indexOf(q) > -1); });
+      if(!hit.length){ hit = [['', '— No dataset found —']]; }
+      sel.innerHTML = '';
+      hit.forEach(function(o){ var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; sel.appendChild(op); });
+      var first = hit.filter(function(o){ return o[0]; })[0];
+      sel.value = q && first ? first[0] : (hit.some(function(o){ return o[0] === keep; }) ? keep : '');
+    });
+  }
+
+  /* 8) tactile feedback: ripple + vibration on every button / chip */
+  var rippleSel = '.ks-btn,.ksn-pill,.ksn-tab,.ks-prompt-copy-btn,.ks-tab,.ksn-open,.ksm-grid button';
+  document.addEventListener('pointerdown', function(e){
+    if(!isM()) return;
+    var el = e.target.closest ? e.target.closest(rippleSel) : null; if(!el) return;
+    buzz(6);
+    if(el.closest('.ksm-grid')) return;
+    var r = el.getBoundingClientRect(), s = document.createElement('span'); s.className = 'ksm-rip';
+    s.style.left = (e.clientX - r.left) + 'px'; s.style.top = (e.clientY - r.top) + 'px';
+    el.appendChild(s); setTimeout(function(){ if(s.parentNode) s.parentNode.removeChild(s); }, 650);
+  }, {passive:true});
+  document.addEventListener('change', function(e){ if(isM() && e.target && e.target.type === 'checkbox') buzz(5); }, {passive:true});
+
+  onScroll();
 })();
 </script>
 
