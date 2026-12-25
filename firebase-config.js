@@ -16,7 +16,7 @@ const FIREBASE_CONFIG = {
  
 // ── ADMIN EMAIL WHITELIST ──
 const ADMIN_EMAILS = [
-  "kspider221206@gmail.com"
+  "rskgujarat@gmail.com"
 ];
  
 // ── RAZORPAY CONFIG ──

@@ -1,113 +1,18 @@
 // ===========================================================================
-// K SPIDER AI -- Firestore Security Rules  v8.11
+// K SPIDER AI -- Firestore Security Rules  v8.14
 // Project  : kspideraimain
-// Updated  : October 2026
 //
-// v8.11 change (PHASE A hardening -- nothing else from v8.10 was removed):
-//   1. isAdmin() now also requires request.auth.token.email_verified == true
-//      (admin signs in with Google only, so the claim is always true for the
-//      real admin; an unverified email/password account using the admin's
-//      address can no longer become admin).
-//   2. /users/{userId}: a non-admin write can no longer change plan or
-//      payment fields (planType, premium, planExpiry, paidAmount,
-//      paymentStatus) away from their current value, can no longer touch
-//      paymentMethod / paymentId / accessStart / disabled / suspended /
-//      suspendReason / adminNote, and can no longer write toolAccess_<tool>.
-//      A NEW user doc may only be created with default (free / unpaid)
-//      values. Writes that leave those fields unchanged (e.g. Google login
-//      re-saving the same plan values) still work. Read access and every
-//      other field are unchanged on purpose (Phase B will tighten them after
-//      the separate tool pages are checked).
-//      >>> WHEN A NEW TOOL IS ADDED TO THE SITE, ADD ITS ID TO
-//      >>> toolAccessKeys() BELOW, otherwise a user could write
-//      >>> toolAccess_<newtool> themselves.
-//   3. /otp_store: admin only (the OTP flow was removed -- login is now
-//      Google Sign-In only).
-//   4. /payments create: only a request-style document is accepted
-//      (status 'pending', userEmail + orderId present). A client can no
-//      longer create a payment that is already 'approved'.
-//   5. userSafeFields() (unused helper) no longer lists plan/payment keys.
+// v8.14 = your v8.13 rules with ONE change: the ADMIN e-mail is now
+//         rskgujarat@gmail.com (the old admin e-mail has been removed).
 //
-// v8.10 change: /rto_agent_requests/{refId} -- the RTO Exam Pro tool may now
-// record an approved agent's short link code (_shortCode + linkGeneratedAt)
-// ONCE, only after admin approval, and only if no code is saved yet. This lets
-// old "?k=CODE" promo links resolve from the cloud on any device. Nothing else
-// from v8.9 was changed.
+// v8.13 (kept): Brahmin Vivaah -- only the admin can set the "adminVerified"
+//   badge; /brahmin_reports and /successStories need the silent Anonymous
+//   login and at most 15 fields.
+// v8.12 (kept): JAIN VIVAAH collections.
+// EVERYTHING ELSE is identical to v8.11 (users, payments, RTO, ads, students,
+// franchise, BrahminConnect, Doctor AI, default deny).
 //
-// v8.9 change: added the K SPIDER DOCTOR AI block (/doctors/{doctorId} plus
-// its private subcollections, and /doctorSignupRequests). This gives the
-// Doctor AI tool three things it was missing: real per-doctor data isolation
-// (no doctor can reach another's patients), cross-device access (patient data
-// lives in Firestore under the doctor's UID instead of only in one browser's
-// localStorage), and an admin approval gate (a new signup is locked to
-// approvalStatus:'pending' and cannot self-approve). Nothing else from v8.8
-// was changed.
-//
-// v8.8 change: bcJobApplications now also lets a job's poster read the
-// applications for THAT job (request.auth.uid matched against the job
-// doc's postedByAuthUid via get()) -- needed for BrahminConnect's "View
-// Applicants" list, which was previously only readable by the applicant
-// themselves or admin. Nothing else changed from v8.7.
-//
-// v8.7 change: added rules for BrahminConnect's collections (bcBiodata,
-// bcBusiness, bcJobs, bcJobApplications, bc_reports, bcSuccessStories,
-// bcInterests, bcShortlists, bcBlocks). BrahminConnect is a SEPARATE tool
-// from Brahmin Vivaah, sharing this same project/login on purpose (so
-// members stay logged in across both) but using its own "bc"-prefixed
-// collections so its data never mixes with Brahmin Vivaah's. Same
-// Anonymous-Auth + ownerAuthUid security model as /brahminBiodata below,
-// nothing else in v8.6 was touched.
-// ===========================================================================
-//
-// +-----------------------------------------------------------------------------+
-// |  WHAT CHANGED: v8.4 -> v8.5 -- SECURITY HARDENING for Brahmin Vivaah      |
-// +---------------------------------------------------------------------------+
-// |  v8.4 gave Brahmin Vivaah collections the SAME "isOwner() || true"      |
-// |  document-ID-is-identity model already used sitewide. That's an        |
-// |  accepted trade-off for most tools here, but for a matrimony tool it    |
-// |  means anyone who can compute someone's sanitised-email doc ID (that    |
-// |  ID isn't random -- it IS their email, lightly escaped) could read       |
-// |  their phone number and address directly, bypassing the "reveal after  |
-// |  accepted interest" flow in the app entirely.                          |
-// |                                                                         |
-// |  v8.5 fixes this WITHOUT touching your OTP login or any other tool:     |
-// |                                                                         |
-// |  - The tool now also signs every visitor in with Firebase Anonymous    |
-// |    Auth (silent, free, no backend). This gives Firestore rules a REAL  |
-// |    request.auth.uid to check server-side -- something OTP alone         |
-// |    can't provide.                                                      |
-// |                                                                         |
-// |  - /brahminBiodata/{userId} now only holds public-safe biodata fields. |
-// |    Writes require request.auth.uid == the doc's own ownerAuthUid       |
-// |    (set once, from a real anon-auth session) instead of "anyone who    |
-// |    knows the ID."                                                      |
-// |                                                                         |
-// |  - NEW /brahminBiodata/{userId}/private/contact -- mobile, WhatsApp,    |
-// |    email, address, reference. CLOSED by default. Readable only by the  |
-// |    verified owner, admin, or an authUid the owner explicitly added to  |
-// |    allowedReaderAuthUids (done automatically by the app once both      |
-// |    sides of an interest have accepted -- see bvGrantContactAccess in    |
-// |    the tool). No amount of doc-ID guessing exposes this collection.    |
-// |                                                                         |
-// |  - /interests/{pairId} create/update now require the real authUid of   |
-// |    the sender (create) or of the sender/recipient-owner (update) --     |
-// |    no longer "anyone can flip any interest's status."                  |
-// |                                                                         |
-// |  - /shortlists/{userId} and /blocks/{userId} ownership now checked      |
-// |    against the matching biodata doc's real ownerAuthUid.               |
-// |                                                                         |
-// |  Trade-off to know about: Anonymous Auth sessions are tied to a        |
-// |  browser/device (Firebase persists them in IndexedDB). If someone      |
-// |  clears site data or switches devices, they get a new authUid and      |
-// |  won't automatically own their old biodata doc anymore -- they'd need   |
-// |  the admin to reassign ownerAuthUid for them from the Brahmin Vivaah   |
-// |  admin panel (a manual "recover my profile" support step, not          |
-// |  something the rules can solve on their own without adding a real      |
-// |  backend/Cloud Function -- which would be the fully complete fix but    |
-// |  needs a paid Firebase plan and server code).                          |
-// |                                                                         |
-// |  ALL OTHER RULES -- identical to v8.4, not touched.                     |
-// +-----------------------------------------------------------------------------+
+// REMINDER: when a NEW tool launches, add its id to toolAccessKeys().
 // ===========================================================================
 
 rules_version = '2';
@@ -122,7 +27,7 @@ service cloud.firestore {
     // always sets email_verified = true.
     function isAdmin() {
       return request.auth != null
-          && request.auth.token.email == 'kspider221206@gmail.com'
+          && request.auth.token.email == 'rskgujarat@gmail.com'
           && request.auth.token.email_verified == true;
     }
 
@@ -200,6 +105,7 @@ service cloud.firestore {
         'toolAccess_multipost',
         'toolAccess_brahmin-vivaah',
         'toolAccess_brahminconnect',
+        'toolAccess_jain-vivaah',
         'toolAccess_doctor-elite-pro-max',
         'toolAccess_kspider-doctor-ai-v3',
         'toolAccess_kspider-400-tools',
@@ -535,19 +441,19 @@ service cloud.firestore {
     match /brahminBiodata/{userId} {
       allow read:   if true;
       allow create: if isAdmin()
-                    || (request.auth != null && request.auth.uid == request.resource.data.ownerAuthUid);
-      // v8.5 -> v8.6: transitional clause added. Any doc saved before this
-      // security round (or before Anonymous Auth was enabled) has no
-      // ownerAuthUid field yet, permanently locking that account out with
-      // no way to self-heal. If ownerAuthUid is missing, the FIRST update
-      // is allowed to claim it (exactly like a fresh create) -- after that
-      // one-time claim, only the matching authUid can update again. This
-      // does not reopen the old "anyone can write" hole: it only accepts
-      // a real, Anonymous-Auth-verified uid, and only until the field is
-      // set once.
+                    || (request.auth != null
+                        && request.auth.uid == request.resource.data.ownerAuthUid
+                        && !('adminVerified' in request.resource.data));
+      // (transitional clause kept: an old doc with no ownerAuthUid can claim it once)
       allow update: if isAdmin()
-                    || (request.auth != null && request.auth.uid == resource.data.ownerAuthUid)
-                    || (request.auth != null && !('ownerAuthUid' in resource.data));
+                    || (
+                         (
+                           (request.auth != null && request.auth.uid == resource.data.ownerAuthUid)
+                           || (request.auth != null && !('ownerAuthUid' in resource.data))
+                         )
+                         && request.resource.data.get('adminVerified', false)
+                            == resource.data.get('adminVerified', false)
+                       );
       allow delete: if isAdmin()
                     || (request.auth != null && request.auth.uid == resource.data.ownerAuthUid);
 
@@ -630,7 +536,8 @@ service cloud.firestore {
     // -----------------------------------------------------------------------
     match /brahmin_reports/{docId} {
       allow read:   if isAdmin();
-      allow create: if true;
+      allow create: if request.auth != null
+                    && request.resource.data.keys().size() <= 15;
       allow update: if isAdmin();
       allow delete: if isAdmin();
     }
@@ -643,10 +550,87 @@ service cloud.firestore {
     // -----------------------------------------------------------------------
     match /successStories/{docId} {
       allow read:   if isAdmin() || resource.data.approved == true;
+      allow create: if request.auth != null
+                    && request.resource.data.keys().size() <= 15;
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // =========================================================================
+    // JAIN VIVAAH -- SEPARATE tool (tools/jain-vivaah.html), own "jain"-prefixed
+    // collections. Same Anonymous-Auth + ownerAuthUid model as /brahminBiodata.
+    // =========================================================================
+    match /jainBiodata/{userId} {
+      allow read:   if true;
+      allow create: if isAdmin()
+                    || (request.auth != null && request.auth.uid == request.resource.data.ownerAuthUid);
+      allow update: if isAdmin()
+                    || (request.auth != null && request.auth.uid == resource.data.ownerAuthUid)
+                    || (request.auth != null && !('ownerAuthUid' in resource.data)); // one-time self-heal claim
+      allow delete: if isAdmin()
+                    || (request.auth != null && request.auth.uid == resource.data.ownerAuthUid);
+
+      match /jain_private/contact {
+        allow read:   if isAdmin()
+                      || (request.auth != null && request.auth.uid == resource.data.ownerAuthUid)
+                      || (request.auth != null && resource.data.allowedReaderAuthUids is list
+                          && request.auth.uid in resource.data.allowedReaderAuthUids);
+        allow create: if isAdmin()
+                      || (request.auth != null && request.auth.uid == request.resource.data.ownerAuthUid);
+        allow update: if isAdmin()
+                      || (request.auth != null && request.auth.uid == resource.data.ownerAuthUid);
+        allow delete: if isAdmin()
+                      || (request.auth != null && request.auth.uid == resource.data.ownerAuthUid);
+      }
+
+      match /jain_profileViews/{viewerId} {
+        allow read:   if isAdmin()
+                      || (request.auth != null && request.auth.uid == get(/databases/$(database)/documents/jainBiodata/$(userId)).data.ownerAuthUid);
+        allow create: if true;
+        allow update: if isAdmin();
+        allow delete: if isAdmin()
+                      || (request.auth != null && request.auth.uid == get(/databases/$(database)/documents/jainBiodata/$(userId)).data.ownerAuthUid);
+      }
+    }
+
+    match /jain_interests/{pairId} {
+      allow read:   if true;
+      allow create: if isAdmin()
+                    || (request.auth != null && request.auth.uid == request.resource.data.fromAuthUid);
+      allow update: if isAdmin()
+                    || (request.auth != null && request.auth.uid == resource.data.fromAuthUid)
+                    || (request.auth != null
+                        && request.auth.uid == get(/databases/$(database)/documents/jainBiodata/$(resource.data.toUid)).data.ownerAuthUid);
+      allow delete: if isAdmin();
+    }
+
+    match /jain_shortlists/{userId} {
+      allow read, write: if isAdmin()
+        || (request.auth != null
+            && exists(/databases/$(database)/documents/jainBiodata/$(userId))
+            && request.auth.uid == get(/databases/$(database)/documents/jainBiodata/$(userId)).data.ownerAuthUid);
+    }
+    match /jain_blocks/{userId} {
+      allow read, write: if isAdmin()
+        || (request.auth != null
+            && exists(/databases/$(database)/documents/jainBiodata/$(userId))
+            && request.auth.uid == get(/databases/$(database)/documents/jainBiodata/$(userId)).data.ownerAuthUid);
+    }
+
+    match /jain_reports/{docId} {
+      allow read:   if isAdmin();
       allow create: if true;
       allow update: if isAdmin();
       allow delete: if isAdmin();
     }
+
+    match /jain_successStories/{docId} {
+      allow read:   if isAdmin() || resource.data.approved == true;
+      allow create: if true;
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
 
     // =========================================================================
     // BrahminConnect (v8.7) -- a SEPARATE tool from Brahmin Vivaah above.
