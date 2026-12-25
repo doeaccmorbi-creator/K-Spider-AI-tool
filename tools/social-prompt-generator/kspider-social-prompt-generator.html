@@ -1318,6 +1318,8 @@ button,.ks-btn,.ksn-pill,.ksn-tab,.ks-option-chip{-webkit-tap-highlight-color:tr
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 
+
+
 <style id="ks-mobile-app-addon">
 /* ═══ ADD-ON: 📱 Mobile app experience (phones ≤768px only — desktop & tablet layouts untouched) ═══ */
 .ksm-nav,.ksm-sheet,.ksm-back,.ksm-filter{display:none}
@@ -1391,8 +1393,8 @@ button,.ks-btn,.ksn-pill,.ksn-tab,.ks-option-chip{-webkit-tap-highlight-color:tr
   .ks-prompt-text{font-size:11.5px!important;max-height:200px!important}
   .ksn-cats{max-height:42vh}
   .ksn-wrap>summary{font-size:14px}
-  .ksn-tabs{position:sticky;top:64px;z-index:30;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);background:rgba(18,14,40,.85)}
-  .ksn-tab{min-width:0;flex:1;padding:10px 10px}
+  .ksn-tabs{position:static;flex-wrap:nowrap;padding:5px;gap:6px}
+  .ksn-tab{min-width:0;flex:1;padding:9px 6px;font-size:12px;white-space:nowrap;align-items:center;text-align:center;justify-content:center}
   .ksn-tab small{display:none}
 
   /* ── keep floating things above the nav ── */
@@ -1404,6 +1406,50 @@ button,.ks-btn,.ksn-pill,.ksn-tab,.ks-option-chip{-webkit-tap-highlight-color:tr
   .ks-generate-bar{position:relative;overflow:hidden}
 }
 @media (max-width:768px) and (display-mode:standalone){.ks-nav{padding-top:env(safe-area-inset-top);height:calc(60px + env(safe-area-inset-top))}}
+
+/* ═══ v2 fixes: layout overflow (cut-off cards), compact cards, dropdown style options ═══ */
+.ksm-dd,.ksm-share{display:none}
+@media (max-width:1024px){
+  .ks-main{grid-template-columns:minmax(0,1fr)!important}
+  .ks-prompts-grid,#ksnOut,#ksvOut{grid-template-columns:minmax(0,1fr)!important}
+}
+@media (max-width:768px){
+  body{overflow-x:clip}
+  .ks-main>*,.ks-sidebar,.ks-content,.ks-content>*,#ksWorkspace,#ksWorkspace>*,.ks-prompt-card,.ks-prompt-card-body,.ksn-wrap,.ksn-body,.ksn-box,.ks-preview,.ks-generate-bar,.ksv-box{min-width:0;max-width:100%;box-sizing:border-box}
+  .ks-prompt-text,.ksv-text{white-space:pre-wrap!important;overflow-wrap:anywhere;word-break:break-word}
+  .ks-preview-data>*,.ks-card *{min-width:0}
+
+  /* prompt card: title row + full-width action buttons (Copy is always visible) */
+  .ks-prompt-card-header{display:flex;flex-direction:column;align-items:stretch!important;gap:10px}
+  .ks-prompt-card-actions{display:flex!important;gap:8px;width:100%;flex-wrap:wrap}
+  .ks-prompt-card-actions>*{flex:1 1 auto;margin-left:0!important;justify-content:center;text-align:center}
+  .ksm-pc .ks-prompt-card-type{cursor:pointer;position:relative;padding-right:30px}
+  .ksm-pc .ks-prompt-card-type::after{content:'▾';position:absolute;right:4px;top:50%;transform:translateY(-50%) rotate(-90deg);color:var(--accent2);font-size:18px;transition:transform .3s cubic-bezier(.3,1.5,.5,1)}
+  .ksm-pc.ksm-open .ks-prompt-card-type::after{transform:translateY(-50%) rotate(0)}
+  .ksm-pc:not(.ksm-open) .ks-prompt-text,.ksm-pc:not(.ksm-open) .ks-meta{display:none!important}
+  .ksm-pc:not(.ksm-open) .ks-prompt-card-body{padding-top:6px}
+  .ksm-pc.ksm-open .ks-prompt-text{animation:ksmIn .3s both}
+  .ks-ai-links{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;padding:2px 2px 8px;-webkit-overflow-scrolling:touch;scrollbar-width:none;max-width:100%}
+  .ks-ai-links::-webkit-scrollbar{display:none}
+  .ks-ai-link{flex-shrink:0;padding:10px 14px!important;font-size:12.5px!important;border-radius:50px!important}
+  .ks-ai-link:active{transform:scale(.93)}
+  .ksm-share{display:inline-flex;align-items:center;justify-content:center}
+
+  /* style options → dropdowns (no long scrolling) */
+  .ks-options-grid.ksm-hasdd{display:none!important}
+  .ksm-dd{display:block;width:100%;appearance:none;-webkit-appearance:none;background:var(--bg-panel) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2300d4ff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>") no-repeat right 14px center;border:1px solid var(--border);color:var(--text-1);padding:12px 38px 12px 14px;font-family:var(--font-body);font-weight:600;transition:border-color .2s,box-shadow .2s}
+  .ksm-dd:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(232,82,10,.2)}
+  .ks-card .ks-label{margin-bottom:6px}
+
+  /* per-prompt language block = accordion */
+  .ksm-acc3>:first-child{cursor:pointer;position:relative;padding-right:26px}
+  .ksm-acc3>:first-child::after{content:'›';position:absolute;right:2px;top:50%;font-size:22px;transform:translateY(-52%) rotate(90deg);transition:transform .3s;color:var(--accent2)}
+  .ksm-acc3.ksm-closed>:first-child::after{transform:translateY(-52%) rotate(0)}
+  .ksm-acc3.ksm-closed #ksPerLangGrid{display:none!important}
+  .ksm-acc3.ksm-closed>:first-child{margin-bottom:0!important}
+  .ksm-grid{grid-template-columns:repeat(3,1fr)}
+  .ksm-sheet{max-height:82vh;overflow-y:auto}
+}
 </style>
 
 </head>
@@ -5626,7 +5672,7 @@ function initNews(){
   const lang0 = (typeof appState !== 'undefined' && appState.globalLang) ? appState.globalLang : '';
   host.innerHTML = `<summary><span>📰 News & Current Affairs Prompt Studio — aaj ki latest news, kisi bhi topic par</span><small>NEW · Gemini · ChatGPT · Copilot · Perplexity</small></summary>
   <div class="ksn-body">
-    <div class="ksn-note">ℹ️ Ye tool khud news fetch nahi karta — ye aapke selection ke hisaab se ek <b>ready-made prompt</b> banata hai. Us prompt ko <b>Gemini / ChatGPT / Copilot / Perplexity</b> me paste karo (<b>web search / browsing ON</b> rakho) — wo aaj ki live news dhoondh kar aapka content generate karega.</div>
+    <div class="ksn-note">ℹ️ Ye tool khud news fetch nahi karta — ye aapke selection ke hisaab se ek <b>ready-made prompt</b> banata hai. Neeche <b>Copy + Open</b> dabao — prompt apne aap copy hokar <b>ChatGPT / Claude / Perplexity / Copilot</b> me pre-filled khulta hai (Gemini me ek baar Paste karna padta hai). <b>Web search / browsing ON</b> rakho — wo aaj ki live news dhoondh kar aapka content generate karega.</div>
 
     <div class="ksn-box">
       <div class="ksn-h">1️⃣ Choose topics / categories <span class="s" id="ksnCount">0 selected</span></div>
@@ -5859,7 +5905,7 @@ function generate(){
     card.querySelector('[data-a=copy]').onclick = function(){ copy(text); this.textContent = '✅ Copied!'; setTimeout(()=>{ this.innerHTML = '📋 Copy'; }, 2000); };
     const vb = card.querySelector('[data-a=vid]');
     if(vb) vb.onclick = () => toggleVideoBox(card, () => newsVideoPrompt(readOpts(), j.cats));
-    card.querySelectorAll('.ksn-open').forEach(b=>b.onclick = () => { copy(text); window.open(b.dataset.u, '_blank', 'noopener'); });
+    card.querySelectorAll('.ksn-open').forEach(b=>b.onclick = () => { if(window.ksOpenAI) window.ksOpenAI(b.dataset.u, text); else { copy(text); window.open(b.dataset.u, '_blank', 'noopener'); } });
     out.appendChild(card);
   });
   const cta = document.createElement('div'); cta.className = 'ksn-note'; cta.style.gridColumn = '1/-1';
@@ -6006,6 +6052,9 @@ initNews();
   <div class="ksm-grab"></div>
   <h4>⚡ Quick actions</h4>
   <div class="ksm-grid">
+    <button type="button" data-a="types"><span class="ic">📋</span>Prompt types</button>
+    <button type="button" data-a="results"><span class="ic">📄</span>Results</button>
+    <button type="button" data-a="langs"><span class="ic">🌐</span>Language</button>
     <button type="button" data-a="all"><span class="ic">☑️</span>Select all prompts</button>
     <button type="button" data-a="video"><span class="ic">🎥</span>Video studio</button>
     <button type="button" data-a="profile"><span class="ic">👤</span>My profile</button>
@@ -6017,6 +6066,68 @@ initNews();
     <button type="button" data-a="share"><span class="ic">🔗</span>Share tool</button>
   </div>
 </div>
+
+<script id="ks-aitool-addon-js">
+/* ADD-ON — tap an AI-tool icon (ChatGPT, Gemini, Copilot, Claude…) and the FULL prompt is copied automatically
+   + the tool opens. Where the tool supports a ?q= link and the prompt is short enough, it opens already pre-filled. */
+(function(){
+  if(window.__ksAiTool) return; window.__ksAiTool = 1;
+  var toast = function(m){ try{ showToast(m); }catch(e){} };
+  var TOOLS = [
+    {re:/chat\.openai\.com|chatgpt\.com/i, name:'ChatGPT',    url:function(q){ return 'https://chatgpt.com/?q=' + q; }},
+    {re:/claude\.ai/i,                     name:'Claude',     url:function(q){ return 'https://claude.ai/new?q=' + q; }},
+    {re:/perplexity\.ai/i,                 name:'Perplexity', url:function(q){ return 'https://www.perplexity.ai/search?q=' + q; }},
+    {re:/copilot\.microsoft\.com/i,        name:'Copilot',    url:function(q){ return 'https://copilot.microsoft.com/?q=' + q; }},
+    {re:/grok\.com/i,                      name:'Grok',       url:function(q){ return 'https://grok.com/?q=' + q; }}
+  ];
+  var MAXQ = 7500;                           /* safe length of an encoded URL parameter */
+  function legacyCopy(t){
+    try{ var ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+      document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, t.length); var ok = document.execCommand('copy'); ta.remove(); return ok; }catch(e){ return false; }
+  }
+  function copyNow(t){ var ok = legacyCopy(t); try{ if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).catch(function(){}); }catch(e){} return ok; }
+  function compact(t){ return t.replace(/[═─━▬]{3,}/g, '---').replace(/\n{3,}/g, '\n\n').trim(); }
+  function hostName(u){ try{ return new URL(u).hostname.replace(/^www\./, '').split('.')[0]; }catch(e){ return 'AI tool'; } }
+
+  /* open `url` and put `text` there: copy first (needs focus), then open — pre-filled when possible */
+  window.ksOpenAI = function(url, text){
+    copyNow(text);
+    var spec = null; for(var i = 0; i < TOOLS.length; i++){ if(TOOLS[i].re.test(url)){ spec = TOOLS[i]; break; } }
+    var target = url, filled = false;
+    if(spec){
+      var enc = encodeURIComponent(compact(text));
+      if(enc.length <= MAXQ){ target = spec.url(enc); filled = true; }
+    }
+    var w = null; try{ w = window.open(target, '_blank'); if(w){ try{ w.opener = null; }catch(e){} } }catch(e){}
+    var nm = spec ? spec.name : hostName(url);
+    if(!w){ toast('⚠️ Popup block hai — browser me popups allow karo. Prompt copy ho chuka hai.'); return; }
+    toast(filled ? '✅ Prompt ' + nm + ' me bheja ja raha hai' : '📋 Prompt copy ho gaya — ' + nm + ' khulne par bas Paste karo');
+  };
+
+  /* every AI-tool pill on every prompt / video card */
+  document.addEventListener('click', function(e){
+    var a = e.target.closest ? e.target.closest('a.ks-ai-link') : null; if(!a) return;
+    var scope = a.closest('.ksv-box') || a.closest('.ks-prompt-card'); if(!scope) return;
+    var tx = scope.querySelector('.ksv-text') || scope.querySelector('.ks-prompt-text');
+    var text = tx ? tx.textContent : ''; if(!text || text.length < 20) return;
+    e.preventDefault(); e.stopPropagation();
+    window.ksOpenAI(a.href, text);
+  }, true);
+
+  /* Microsoft Copilot pill next to ChatGPT / Claude on text & image cards */
+  function addCopilot(root){
+    (root || document).querySelectorAll('.ks-ai-links').forEach(function(box){
+      if(box._cp || box.closest('.ksv-box')) return; box._cp = 1;
+      var has = Array.prototype.some.call(box.querySelectorAll('a.ks-ai-link'), function(a){ return /chat\.openai\.com|chatgpt\.com|claude\.ai/i.test(a.href); });
+      if(!has || box.querySelector('a[href*="copilot.microsoft.com"]')) return;
+      var a = document.createElement('a'); a.className = 'ks-ai-link'; a.href = 'https://copilot.microsoft.com'; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = 'Open Microsoft Copilot';
+      a.innerHTML = '<span class="ks-ai-dot" style="background:#0078D4"></span>🪟 Copilot'; box.appendChild(a);
+    });
+  }
+  var g = document.getElementById('ksPromptsGrid');
+  if(g && window.MutationObserver){ new MutationObserver(function(){ setTimeout(function(){ addCopilot(g); }, 80); }).observe(g, {childList:true}); }
+})();
+</script>
 
 <script id="ks-mobile-app-addon-js">
 /* ADD-ON — mobile app shell: bottom nav, accordions, quick actions, haptics, ripple, dataset search (phones ≤768px) */
@@ -6098,7 +6209,10 @@ initNews();
     var b = e.target.closest ? e.target.closest('button[data-a]') : null; if(!b) return;
     var a = b.getAttribute('data-a'); buzz(10); closeSheet();
     setTimeout(function(){
-      if(a === 'all'){ toClassic(); var s = $('ksSelectAll'); if(visible($('ksWorkspace')) && s){ s.click(); goTo($('ksPromptCheckboxes')); } else toast('📋 Pehle ek record select karo'); }
+      if(a === 'types'){ toClassic(); if(visible($('ksWorkspace'))) goTo($('ksPromptCheckboxes')); else toast('📋 Pehle ek record select karo'); }
+      else if(a === 'results'){ toClassic(); var pg = $('ksPromptTabs') || $('ksPromptsGrid'); if(visible($('ksWorkspace')) && pg) goTo(pg); else toast('📋 Pehle prompts generate karo'); }
+      else if(a === 'langs'){ toClassic(); var lg = $('ksPerLangGrid'); if(visible($('ksWorkspace')) && lg){ var bx = lg.parentElement; bx.classList.remove('ksm-closed'); setTimeout(function(){ goTo(bx); }, 60); } else toast('📋 Pehle ek record select karo'); }
+      else if(a === 'all'){ toClassic(); var s = $('ksSelectAll'); if(visible($('ksWorkspace')) && s){ s.click(); goTo($('ksPromptCheckboxes')); } else toast('📋 Pehle ek record select karo'); }
       else if(a === 'video'){ toClassic(); var v = $('ksVidStudio'); if(visible($('ksWorkspace')) && v){ v.open = true; goTo(v); } else toast('📋 Pehle ek record select karo'); }
       else if(a === 'profile'){ toClassic(); openAcc(profileCard); setTimeout(function(){ goTo(profileCard); }, 60); }
       else if(a === 'saved'){ var sv = $('ksSavB'); if(sv) sv.click(); }
@@ -6173,9 +6287,56 @@ initNews();
   }, {passive:true});
   document.addEventListener('change', function(e){ if(isM() && e.target && e.target.type === 'checkbox') buzz(5); }, {passive:true});
 
+
+  /* 9) style options → one compact dropdown per group (tap, pick, done — no long scrolling) */
+  function buildDropdowns(){
+    document.querySelectorAll('.ks-options-grid').forEach(function(grid){
+      if(grid.getAttribute('data-ksm') || !grid.querySelector('.ks-option-chip[data-group]')) return;
+      grid.setAttribute('data-ksm', '1');
+      var chips = Array.prototype.slice.call(grid.querySelectorAll('.ks-option-chip[data-group]'));
+      var s = document.createElement('select'); s.className = 'ks-input ks-select ksm-dd'; s.setAttribute('aria-label', 'Style option');
+      var ph = document.createElement('option'); ph.value = '-1'; ph.textContent = '— Auto / not set —'; s.appendChild(ph);
+      chips.forEach(function(c, i){ var o = document.createElement('option'); o.value = i; o.textContent = c.textContent.trim(); s.appendChild(o); });
+      function sync(){ var k = -1; chips.forEach(function(c, i){ if(c.classList.contains('selected') || c.classList.contains('selected-orange')) k = i; }); s.value = String(k); if(k >= 0 && ph.parentNode) ph.remove(); }
+      s.addEventListener('change', function(){ if(s.value === '-1') return; buzz(8); var c = chips[+s.value]; if(c) c.click(); });
+      grid.parentNode.insertBefore(s, grid.nextSibling);
+      grid.classList.add('ksm-hasdd');
+      sync();
+      if(window.MutationObserver) new MutationObserver(sync).observe(grid, {subtree:true, attributes:true, attributeFilter:['class']});
+    });
+  }
+  buildDropdowns();
+
+  /* 10) per-prompt language block → accordion (closed) */
+  var plg = $('ksPerLangGrid');
+  if(plg && plg.parentElement){
+    var pb = plg.parentElement; pb.classList.add('ksm-acc3', 'ksm-closed');
+    pb.firstElementChild.addEventListener('click', function(){ if(isM()){ pb.classList.toggle('ksm-closed'); buzz(6); } });
+  }
+
+  /* 11) prompt cards: tap the title to preview the prompt text; Copy / AI-tool buttons stay on top; native share */
+  function enhanceCards(){
+    document.querySelectorAll('#ksPromptsGrid .ks-prompt-card').forEach(function(card){
+      if(card._ksm) return; card._ksm = 1; card.classList.add('ksm-pc');
+      var ty = card.querySelector('.ks-prompt-card-type');
+      if(ty) ty.addEventListener('click', function(){ if(isM()){ card.classList.toggle('ksm-open'); buzz(6); } });
+      var act = card.querySelector('.ks-prompt-card-actions');
+      if(act && navigator.share){
+        var b = document.createElement('button'); b.className = 'ks-prompt-copy-btn ksm-share'; b.textContent = '📤 Share';
+        b.addEventListener('click', function(){ var tx = card.querySelector('.ks-prompt-text'); if(tx) navigator.share({text: tx.textContent}).catch(function(){}); });
+        act.appendChild(b);
+      }
+    });
+  }
+  var pgrid = $('ksPromptsGrid');
+  if(pgrid && window.MutationObserver){ new MutationObserver(function(){ setTimeout(enhanceCards, 60); }).observe(pgrid, {childList:true}); }
+  enhanceCards();
+
   onScroll();
 })();
 </script>
+
+
 
 <script src="/ks-ads.js"></script>
 <script>(function(){function scrub(r){if(!r)return;var w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT,null,false),n;while((n=w.nextNode())){if(/^\s*(advertisement|advertisements|ad|ads|sponsored)\s*$/i.test(n.nodeValue||''))n.nodeValue='';}}function all(){document.querySelectorAll('.ks-adbanner,.ks-adtop,.ks-adaftertool,.ks-adbottom,.ks-adsidebar,[data-ks-slot]').forEach(scrub);}all();new MutationObserver(all).observe(document.body,{childList:true,subtree:true,characterData:true});})();</script>
