@@ -14,7 +14,7 @@
 var LEGAL_CFG={
   site:'www.kspiderai.in', app:'Dr. Shreyansh Academy (DSA)', org:'KSpiderAI (K Spider AI)',
   owner:'Gaurang M Raval', place:'Gujarat, India',
-  email:'kspider221206@gmail.com',      // <-- apni SUPPORT e-mail yahan likho
+  email:'rskgujarat@gmail.com',      // <-- apni SUPPORT e-mail yahan likho
   whatsapp:'',                          // <-- optional: '91XXXXXXXXXX'
   refundDays:7, refundUsedMaxPct:20, deleteDays:30, ackHours:48, resolveDays:15,
   version:'2026-11', updated:'23 November 2026'

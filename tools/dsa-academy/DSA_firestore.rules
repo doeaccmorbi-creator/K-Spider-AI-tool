@@ -7,6 +7,8 @@
    2. Delete everything there and paste this whole file
    3. Click "Publish"
 
+   ADMIN E-MAIL: rskgujarat@gmail.com  (in 2 places below: isAdminToken + users update rule)
+
    LEVEL 1 HARDENING (kept): only the admin's verified Google sign-in can create
    an admin profile; new profiles must be student / parent / faculty(approved:false)
    with plan 'free'; a person can no longer edit role, email, approved, banned,
@@ -32,6 +34,11 @@
    PARENT-TEACHER MESSAGING + ERROR LOG (this version): new collections linkOk, ptThreads (+msgs)
    and errorLogs — see the blocks at the bottom. Nothing else was changed.
 
+   VERIFIED LOGIN (this version): anonymous sessions can no longer create a profile, and Premium-by-e-mail counts only for a Google-verified e-mail.
+
+   PREMIUM BY E-MAIL (this version): new collection premiumByEmail (admin writes, the student reads only his own e-mail) so Premium
+   follows the e-mail even when the app creates a new profile for the same person.
+
    Everything else (MCQ hub, lectures, classwork, learning hub, batches) is
    unchanged from the previous version.
    ========================================================================= */
@@ -55,7 +62,7 @@ service cloud.firestore {
     }
     function isNotBanned() {
       return !exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.banned != true;
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('banned', false) != true; // .get(): new profiles have no 'banned' field
     }
     function myEmail() {
       return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
@@ -68,7 +75,7 @@ service cloud.firestore {
     // True only for the real admin's verified Google sign-in token.
     function isAdminToken() {
       return isSignedIn()
-        && request.auth.token.get('email', '').lower() == 'kspider221206@gmail.com'
+        && request.auth.token.get('email', '').lower() == 'rskgujarat@gmail.com'
         && request.auth.token.get('email_verified', false) == true;
     }
 
@@ -76,10 +83,7 @@ service cloud.firestore {
     function newProfileOk(d) {
       return d.get('plan', 'free') == 'free'
         && !d.keys().hasAny(['banned', 'feeTotal', 'feePaid', 'feeDueDate', 'feeHistory', 'adminNote', 'lastFeeReminder', 'planExpiry', 'planSince'])
-        && (
-             request.auth.token.firebase.sign_in_provider == 'anonymous'
-          || d.get('email', '').lower() == request.auth.token.get('email', '').lower()
-           )
+        && d.get('email', '').lower() == request.auth.token.get('email', '').lower() // anonymous sessions can no longer create profiles (verified Google login only)
         && (
              (d.role == 'admin' && isAdminToken())
           || (d.role == 'faculty' && d.get('approved', null) == false)
@@ -134,7 +138,7 @@ service cloud.firestore {
       // everyone else may only edit their own profile, minus the locked fields (incl. plan).
       allow update: if isSignedIn()
         && (isAdmin() || (request.auth.uid == userId && selfEditOk()))
-        && (request.resource.data.role != 'admin' || request.resource.data.email.lower() == 'kspider221206@gmail.com');
+        && (request.resource.data.role != 'admin' || request.resource.data.email.lower() == 'rskgujarat@gmail.com');
       allow delete: if false;
     }
 
@@ -155,12 +159,32 @@ service cloud.firestore {
     /* ======================================================================
        MCQ PRACTICE HUB  (NEW — nothing above this line was changed)
        ====================================================================== */
+    // PREMIUM BY E-MAIL (new): the app signs students in with a fresh anonymous session on each device, which
+    // can create a second profile for the same e-mail. Admin therefore also records Premium in
+    // premiumByEmail/<e-mail>, and any profile of that e-mail counts as Premium.
+    function mailKey() {
+      return (request.auth.token.get('email', '') != '' && request.auth.token.get('email_verified', false) == true)
+        ? request.auth.token.email.lower() : '';
+    }
+    function premiumByMail() {
+      return isSignedIn() && mailKey() != '' &&
+        exists(/databases/$(database)/documents/premiumByEmail/$(mailKey())) &&
+        get(/databases/$(database)/documents/premiumByEmail/$(mailKey())).data.plan == 'premium' &&
+        (get(/databases/$(database)/documents/premiumByEmail/$(mailKey())).data.get('planExpiry', null) == null
+          || get(/databases/$(database)/documents/premiumByEmail/$(mailKey())).data.planExpiry > request.time);
+    }
     function isPremiumStudent() {
-      return isSignedIn() &&
+      return (isSignedIn() &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.plan == 'premium' &&
         (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('planExpiry', null) == null
-          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.planExpiry > request.time);
+          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.planExpiry > request.time))
+        || premiumByMail();
+    }
+
+    match /premiumByEmail/{mk} {
+      allow read: if isAdmin() || (isSignedIn() && mk == mailKey());
+      allow write: if isAdmin();
     }
 
     // Chapter list + counts (names only, no questions)

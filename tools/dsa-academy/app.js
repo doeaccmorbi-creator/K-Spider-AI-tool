@@ -11,7 +11,7 @@ const DATA = window.DSA_DATA;
 /* Only these emails may ever hold the 'admin' role — enforced here AND in
    firestore.rules (server-side), so this can't be bypassed by editing the
    client JS or calling Firestore directly. Add more emails if needed. */
-const ADMIN_EMAILS = ['kspider221206@gmail.com'];
+const ADMIN_EMAILS = ['rskgujarat@gmail.com'];
 function isAllowedAdminEmail(email){
   return ADMIN_EMAILS.includes((email||'').trim().toLowerCase());
 }
