@@ -18,6 +18,8 @@ var BOOKS={
     14:'Breathing and Exchange of Gases',15:'Body Fluids and Circulation',16:'Digestion and Absorption',
     17:'Excretory Products and their Elimination',18:'Locomotion and Movement',19:'Neural Control and Coordination',
     20:'Chemical Coordination and Integration'} },
+  Biology12:{ label:'Biology 12', cls:'Class 12', titles:{
+    1:'Sexual Reproduction in Flowering Plants',2:'Human Reproduction',3:'Reproductive Health',4:'Principles of Inheritance and Variation',5:'Molecular Basis of Inheritance',6:'Evolution',7:'Human Health and Disease',8:'Microbes in Human Welfare',9:'Biotechnology: Principles and Processes',10:'Biotechnology and its Applications',11:'Organisms and Populations',12:'Ecosystem',13:'Biodiversity and Conservation'} },
   Chemistry:{ cls:'Class 11', dir:'Chemistry11', titles:{
     1:'Some Basic Concepts of Chemistry',2:'Structure of Atom',3:'Classification of Elements and Periodicity in Properties',4:'Chemical Bonding and Molecular Structure',5:'States of Matter',6:'Thermodynamics',7:'Equilibrium',8:'Redox Reactions',9:'Hydrogen',10:'The s-Block Elements',11:'The p-Block Elements (Group 13 and 14)',12:'Organic Chemistry: Some Basic Principles and Techniques',13:'Hydrocarbons',14:'Environmental Chemistry'} },
   Physics:{ cls:'Class 11', titles:{} },
