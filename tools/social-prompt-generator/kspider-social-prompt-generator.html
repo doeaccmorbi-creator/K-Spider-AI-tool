@@ -5426,7 +5426,7 @@ function vidFromDef(def, row, vs){
     name: def.name + ' → Video', goal: goalFor(def), content, ar, arNote: vs.asp === 'auto' ? (a.note || '') : '',
     dur, style, cam: vs.cam === 'auto' ? 'Choose the best camera movement for each beat' : CAM_TXT[vs.cam],
     aud: AUD_TXT[vs.aud], lang, subs: vs.subs, tool: vs.tool,
-    extra: vs.brand ? brandTxt() : (window.ksUserBrandBlock ? ksUserBrandBlock() : '')
+    extra: vs.brand ? brandTxt() : (window.ksUserBrandBlock ? ksUserBrandBlock() : '') + (window.ksEngageBlock ? ksEngageBlock() : '')
   });
 }
 
@@ -5915,7 +5915,7 @@ function newsPrompt(o, ot, cats){
     const instr = ot[3].replace('{n2}', n2).replace('{n}', o.n);
     t = [researchBlock(o, cats), '', '━━ STEP 2 — OUTPUT ━━', 'Using ONLY the verified findings from Step 1, create ' + instr, '', styleBlock(o), '', rulesBlock(o, cats)].join('\n');
   }
-  if(ot[3] !== 'VIDEO') t += o.brand ? brandTxt() : (window.ksUserBrandBlock ? ksUserBrandBlock() : '');
+  if(ot[3] !== 'VIDEO') t += o.brand ? brandTxt() : (window.ksUserBrandBlock ? ksUserBrandBlock() : '') + (window.ksEngageBlock ? ksEngageBlock() : '');
   return t;
 }
 function newsVideoPrompt(o, cats){
@@ -5930,7 +5930,7 @@ function newsVideoPrompt(o, cats){
     cam: vs.cam === 'auto' ? 'Choose the best camera movement for each beat' : CAM_TXT[vs.cam], aud: AUD_TXT[vs.aud], lang:o.lang, subs:vs.subs, tool:vs.tool,
     extraSpec: `  • Number of stories to cover: ${o.n}`,
     rules:['Any on-screen number, score, price or date must match the researched source exactly; add the source name on screen.','Use generic/abstract or illustrated visuals for people in the news — never fake footage that could pass as real news footage.'],
-    extra: o.brand ? brandTxt() : (window.ksUserBrandBlock ? ksUserBrandBlock() : '')
+    extra: o.brand ? brandTxt() : (window.ksUserBrandBlock ? ksUserBrandBlock() : '') + (window.ksEngageBlock ? ksEngageBlock() : '')
   });
 }
 
@@ -6613,6 +6613,42 @@ function init(){
     $(a[0]).addEventListener('input',function(){$(a[1]).checked=!!this.value.trim();view();});
     $(a[1]).addEventListener('change',view);});
   view();
+}
+if(document.readyState==='complete') setTimeout(init,0); else window.addEventListener('load',init);
+})();
+</script>
+<script id="ks-engage-js">
+/* ADD-ON: content question + Like/Share/Subscribe in every prompt (additive) */
+(function(){
+var KEY='ksn_engage', STY={auto:'Choose the format that suits the topic best (opinion, A/B choice, quiz or personal experience).',ab:'Ask an A or B choice question so people can answer with one letter.',quiz:'Ask a quiz question based on the content; invite answers in comments and do not reveal the answer immediately.',opinion:'Ask for the audience’s opinion with a balanced, neutral question.',exp:'Ask people to share their own experience or memory related to the topic.'};
+var st={on:true,style:'auto'};
+try{var s=JSON.parse(localStorage.getItem(KEY)||'null'); if(s) st={on:s.on!==false,style:STY[s.style]?s.style:'auto'};}catch(e){}
+window.ksEngageBlock=function(){
+  if(!st.on) return '';
+  return '\n\n[PUBLIC ENGAGEMENT — COMPULSORY IN THE FINAL OUTPUT]'+
+  '\n1. Question: add ONE short, easy question directly about this specific content (never a generic one). '+STY[st.style]+
+  '\n2. Call to action: warmly encourage the audience to Like, Share and Subscribe (or Follow and Save, as fits the platform), and to answer in the comments. Give one real reason, e.g. more content like this.'+
+  '\n3. Placement: video / reel / audio — ask the question on screen and in voice before the end, then the call to action in the last 5-8 seconds. Post / caption / thread / message — question near the end, then the call to action. Image / poster / thumbnail — a small footer “Like • Share • Subscribe” with a very short question if space allows. Blog / article — closing section.'+
+  '\n4. Write both in the same language and tone as the content, in fresh wording each time. With several outputs, give each its own question.'+
+  '\n5. No clickbait, fake giveaways or pressure. For deaths, disasters or other sensitive topics, use a respectful question and a gentle share-for-awareness line.';
+};
+var base=window.brandingBlock;
+window.brandingBlock=function(){return base()+ksEngageBlock();};
+var gen=window.generatePrompts;
+if(gen) window.generatePrompts=function(row){
+  var out=gen.apply(this,arguments), e=ksEngageBlock();
+  if(e) Object.keys(out).forEach(function(k){if(typeof out[k]==='string'&&out[k].indexOf('[PUBLIC ENGAGEMENT')<0) out[k]+=e;});
+  return out;
+};
+function init(){
+  var save=document.getElementById('ksSaveProfile'); if(!save||document.getElementById('egOn')) return;
+  var d=document.createElement('div'); d.style.margin='6px 0 10px';
+  d.innerHTML='<label style="display:flex;gap:7px;align-items:center;font-size:12px;font-weight:700;color:var(--accent2)"><input type="checkbox" id="egOn"> 💬 Question + Like/Share/Subscribe jodo</label><label class="ks-label" for="egStyle" style="margin-top:8px">Question no prakar</label><select class="ks-input" id="egStyle"><option value="auto">Auto (best)</option><option value="ab">A ke B choice</option><option value="quiz">Quiz</option><option value="opinion">Tamaro abhipray</option><option value="exp">Tamaro anubhav</option></select>';
+  save.parentNode.insertBefore(d,save);
+  var c=document.getElementById('egOn'), q=document.getElementById('egStyle');
+  c.checked=st.on; q.value=st.style;
+  d.addEventListener('change',function(){st={on:c.checked,style:q.value};try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}
+    try{showToast('✅ Saved. Have navo prompt generate karo');}catch(e){}});
 }
 if(document.readyState==='complete') setTimeout(init,0); else window.addEventListener('load',init);
 })();
