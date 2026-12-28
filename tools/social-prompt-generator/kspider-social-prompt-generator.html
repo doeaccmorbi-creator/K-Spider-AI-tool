@@ -5815,6 +5815,55 @@ function initNews(){
   restore(); paint(); paintOut();
 }
 
+/* ADD-ON: sector-wise prompts with branded intro / outro */
+function ksnSectorText(o, groups){
+  const cats = [].concat(...groups.map(g=>g.items));
+  const me = id => { const e = document.getElementById(id); return e ? e.value.trim() : ''; };
+  const on = document.getElementById('bkOn');
+  const brand = (!on || on.checked) ? (me('ksUserBusiness') || me('ksUserName')) : '';
+  const who = brand ? '“' + brand + '”' : (o.brand ? '“K Spider AI”' : '');
+  const by = brand && o.brand ? ' (Powered by K Spider AI)' : '';
+  const map = groups.map((g,i)=>(i+1) + '. ' + g.name + ': ' + g.items.map(c=>c.label).join(', ')).join('\n');
+  const research = researchBlock(o, cats).replace(/🎯 TOPICS: .*/, () => '🎯 SECTORS AND TOPICS (research EVERY topic):\n' + map);
+  const extra = o.brand ? brandTxt() : (window.ksUserBrandBlock ? ksUserBrandBlock() : '') + (window.ksEngageBlock ? ksEngageBlock() : '');
+  return [research, '', '━━ STEP 2 — SECTOR-WISE OUTPUT (follow exactly) ━━',
+    'Create ' + groups.length + ' completely separate, ready-to-post news update(s), one for EACH sector above, in the same order. Never mix sectors.',
+    'Put each sector inside its OWN code block (plain text) so it can be copied with one click. Write the sector name as a heading above the block.',
+    'Inside every block, in this order:',
+    '1. INTRO: a fresh 1–2 line greeting' + (who ? ' from ' + who + by : '') + ', naming the sector and today’s date.',
+    '2. NEWS: up to ' + o.n + ' verified stories of this sector only — headline, 2–3 line summary, why it matters, source name and date.',
+    '3. QUESTION: one short question about this sector’s news.',
+    '4. OUTRO: thank the audience' + (who ? ' on behalf of ' + who + by : '') + ', invite them to Like, Share and Subscribe / Follow, add the available contact and handles, then 3–5 hashtags.',
+    'If a sector has no verified story in the time window, say so inside its block. Do not invent news. If the reply gets too long, stop after a complete sector and ask me to type “continue”.',
+    '', styleBlock(o), '', rulesBlock(o, cats)].join('\n') + extra;
+}
+function ksnSectorPack(){
+  if(!sel.size){ toast('⚠️ Pehle topics select karo'); return; }
+  const by = {};
+  sel.forEach(c=>{ (by[c.group] = by[c.group] || []).push(c); });
+  const groups = Object.keys(by).map(k=>({name:k, items:by[k]})), o = readOpts();
+  const out = document.getElementById('ksxSectors');
+  out.innerHTML = '';
+  const card = (title, text, main) => {
+    const d = document.createElement('div'); d.style.cssText = 'border:1px solid var(--border);border-radius:12px;padding:10px;margin-top:10px';
+    const b = document.createElement('button'); b.type = 'button';
+    b.className = 'ks-btn ks-btn-sm ' + (main ? 'ks-btn-primary' : 'ks-btn-secondary');
+    b.textContent = '📋 Copy — ' + title; b.onclick = () => { copy(text); toast('✅ Copied: ' + title); };
+    const t = document.createElement('textarea'); t.readOnly = true; t.value = text; t.className = 'ks-input'; t.rows = 4; t.style.marginTop = '8px';
+    d.append(b, t); out.appendChild(d);
+  };
+  if(groups.length > 1) card('Badha sector (ek j prompt)', ksnSectorText(o, groups), true);
+  groups.forEach(g=>card(g.name, ksnSectorText(o, [g])));
+  out.scrollIntoView({behavior:'smooth', block:'start'});
+}
+setTimeout(function(){
+  const gen = document.getElementById('ksnGen'); if(!gen || document.getElementById('ksxSectorBtn')) return;
+  const b = document.createElement('button'); b.type = 'button'; b.id = 'ksxSectorBtn'; b.className = 'ks-btn ks-btn-primary';
+  b.style.cssText = 'width:100%;margin-top:10px'; b.textContent = '📦 Sector-wise Prompts (Intro + Outro)'; b.onclick = ksnSectorPack;
+  const out = document.createElement('div'); out.id = 'ksxSectors';
+  gen.parentNode.insertAdjacentElement('afterend', out); out.insertAdjacentElement('beforebegin', b);
+}, 800);
+
 function paint(){
   document.querySelectorAll('#ksnCats .ksn-chip').forEach(c=>c.classList.toggle('on', sel.has(c.dataset.k)));
   $('ksnCount').textContent = sel.size + ' selected';
