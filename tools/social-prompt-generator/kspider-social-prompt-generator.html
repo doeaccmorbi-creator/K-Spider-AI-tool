@@ -6702,5 +6702,45 @@ function init(){
 if(document.readyState==='complete') setTimeout(init,0); else window.addEventListener('load',init);
 })();
 </script>
+<script id="ks-verify-js">
+/* ADD-ON: verify sheet data with latest info + subject-based audience question (additive) */
+(function(){
+var KEY='ksn_verify', on=true;
+try{on=localStorage.getItem(KEY)!=='0';}catch(e){}
+var baseQ=window.ksEngageBlock;
+if(baseQ) window.ksEngageBlock=function(){
+  var b=baseQ(); if(!b) return '';
+  return b+'\n6. SUBJECT-BASED QUESTION (overrides any generic question): first identify the subject and exact topic of this content, then ask about THAT topic or a closely related concept. Physics / Chemistry / Biology / Maths / exam topics: a concept or short numerical question with options A, B, C, D, matched to the audience level. History / GK / current affairs: a factual question from the same topic. Music / film / entertainment: a trivia or favourite-choice question about that work or artist. Finance: an opinion or concept question, never buy/sell advice. Health: an awareness question, never diagnosis. Technology / business / sports / any other subject: a question a follower of that subject would enjoy answering.'+
+  '\n7. Invite people to write their answer in the comments. Do not reveal it in the post. Check the question and answer for correctness, then give the correct answer with a one-line reason separately, after the content, under “For creator only — reply / pin later”.';
+};
+var gen=window.generatePrompts;
+if(gen) window.generatePrompts=function(row){
+  var out=gen.apply(this,arguments);
+  if(!on||!row) return out;
+  var get=function(k){return k&&row[k]?KS.clean(row[k]):'';};
+  var title=get(appState.colTitle)||get(appState.columns[0])||'the topic below', sub=get(appState.colSub), year=get(appState.colYear);
+  var today=new Date().toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'});
+  var head='[STEP 0 — VERIFY AND UPDATE BEFORE CREATING ANYTHING]\n'+
+    'Topic: '+title+(sub?' | '+sub:'')+(year?' | '+year:'')+'\nDate this prompt was made: '+today+'\n'+
+    '• The data in this prompt comes from my sheet. Treat it as the starting point; it may be old or contain mistakes.\n'+
+    '• Search the web and check the key facts about this exact topic, preferring official and reliable sources. Then look for the latest developments as of today.\n'+
+    '• If the sheet and a reliable current source differ, use the verified current fact and list the change after the output as “Sheet value → Latest value (source, date)”.\n'+
+    '• Add a relevant latest update only if it is real and about this same topic. For timeless topics, keep the established facts and do not force news.\n'+
+    '• If you cannot access the web, or are making an image / audio where you cannot search, say that the facts are unverified (outside the artwork) and do not claim anything is “latest”. Never invent facts, figures or sources.\n'+
+    'Then follow the instructions below.\n\n';
+  Object.keys(out).forEach(function(k){if(typeof out[k]==='string'&&out[k].indexOf('[STEP 0')<0) out[k]=head+out[k];});
+  return out;
+};
+function init(){
+  var save=document.getElementById('ksSaveProfile'); if(!save||document.getElementById('vfOn')) return;
+  var l=document.createElement('label'); l.style.cssText='display:flex;gap:7px;align-items:center;font-size:12px;font-weight:700;color:var(--accent2);margin:6px 0 10px';
+  l.innerHTML='<input type="checkbox" id="vfOn"> 🔍 Sheet data verify + latest update jodo';
+  save.parentNode.insertBefore(l,save);
+  var c=document.getElementById('vfOn'); c.checked=on;
+  c.onchange=function(){on=c.checked;try{localStorage.setItem(KEY,on?'1':'0');}catch(e){} try{showToast('✅ Saved. Ab naya prompt generate karo');}catch(e){}};
+}
+if(document.readyState==='complete') setTimeout(init,0); else window.addEventListener('load',init);
+})();
+</script>
 </body>
 </html>
