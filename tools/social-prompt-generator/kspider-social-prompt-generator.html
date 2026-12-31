@@ -5237,6 +5237,68 @@ INBUILT_SHEETS.push(...KS_NEW_SHEETS,
   function net(){g('ksNet').classList.toggle('on',!navigator.onLine)}window.addEventListener('online',net);window.addEventListener('offline',net);net();
 })();
 </script>
+<script id="ks-compliance-addon-js">
+/* ADD-ON — every prompt (images, video, music, NotebookLM, social, SEO, news, video prompts) now ends with a
+   mandatory COMPLIANCE & SAFETY block: copyright-free / original output, platform + worldwide law compliance, disclaimers. */
+(function(){
+  if(window.__ksCompliance) return; window.__ksCompliance = 1;
+  var MARK = '[COMPLIANCE & SAFETY - MANDATORY]';
+  var CORE = [
+    MARK,
+    '1) ORIGINAL & COPYRIGHT-FREE: Create 100% original output. Do not copy, trace, remix or closely imitate any copyrighted text, lyrics, melody, image, logo, character, brand/trademark or any artist\'s voice or signature style. Use only original, public-domain or properly licensed / royalty-free material.',
+    '2) NAMES IN THE DATA: If the data mentions an existing film, song, book, person or brand, use the name only as a factual reference (title, year, credits) for information, review or education - never reproduce its lyrics, audio, stills, posters, footage or anyone\'s face, voice or likeness. No impersonation, no deepfakes, no false endorsement.',
+    '3) LAW & PLATFORM RULES: Follow the laws of every country where this may be published - India (IT Act 2000, IT Rules 2021, Copyright Act 1957, Consumer Protection Act 2019, DPDP Act 2023), EU (GDPR, AI Act), USA (DMCA, COPPA, FTC rules), UK, UAE, Canada, Australia - and the policies of YouTube/Google, Meta (Instagram, Facebook, WhatsApp), X, LinkedIn, Pinterest, Spotify, Google Play / App Store and the Google and Meta ad programs.',
+    '4) SAFE CONTENT: No hate, harassment, defamation, adult/sexual content, graphic violence, self-harm, drugs/weapons promotion, dangerous or illegal activity, misinformation, or political/religious/communal provocation. Keep it family-friendly, never target or feature minors unsafely, and include no personal data of real people.',
+    '5) ACCURACY: Use only facts from the data or well-known verifiable facts. Never invent quotes, statistics, awards, medical/financial/legal claims or guarantees.',
+    '6) DISCLAIMER: Wherever applicable, end the output with a short disclaimer in the output language, for example "AI-generated content", "For information / education only", "Not medical, legal or financial advice", "Sponsored / #ad", "Fictional / inspired by - no affiliation". Label AI-generated or synthetic media wherever a platform or law requires it.'
+  ].join('\n');
+  var KIND = {
+    image:  'IMAGE: Original illustration/artwork only - no real person\'s likeness, logos, trademarks, copyrighted characters, or film/song/album artwork. No identifiable minors. Any text in the image must be original and spelled correctly. Add an "AI-generated" label or watermark where a platform requires it.',
+    video:  'VIDEO: Original visuals and original or royalty-free music/voice only. No real footage, voices or faces of real people without written consent. Mark the video as AI-generated / altered content where YouTube, Meta or local law requires it.',
+    music:  'MUSIC: Original lyrics, melody and arrangement that are not similar to any existing song. Do not imitate a real singer\'s voice. A raag/scale is free to use, but any existing composition in it is not. Disclose AI-generated music where YouTube, Spotify or the distributor requires it. Cover art must follow the IMAGE rule.',
+    social: 'SOCIAL / TEXT: Plagiarism-free original wording. No misleading clickbait. Use only relevant, non-banned hashtags. WhatsApp/broadcast messages: no spam, only for people who opted in, honour opt-out and local telecom/anti-spam rules.',
+    seo:    'ADS / SEO / BLOG: Truthful, substantiated claims (ASCI, FTC, Google Ads and Meta Ads policies). Disclose sponsorship (#ad / Sponsored). No fake reviews, fake urgency, misleading before-after claims or misuse of competitor trademarks. Cite sources; no scraped or copied text.',
+    nblm:   'NOTEBOOKLM / SOURCE-BASED: Use only sources you have the right to use; summarise in your own words and never reproduce copyrighted passages.',
+    news:   'NEWS: Paraphrase - never copy articles. Attribute facts to their sources and label unverified items. No defamation or unproven allegations about people; respect court (sub-judice), election-silence and privacy laws; no communal or hateful framing; no graphic details; never name victims or minors.'
+  };
+  function extra(text){
+    var s = String(text || '').toLowerCase(), o = [];
+    if(/medic|health|doctor|disease|neet|pharma|therap|clinic|hospital|drug|symptom/.test(s)) o.push('Health/medical topic: educational only - add "Not medical advice; consult a qualified doctor."');
+    if(/stock|invest|crypto|trading|mutual fund|\bipo\b|loan|insurance|finance|sensex|nifty|gold price/.test(s)) o.push('Finance topic: add "For information only - not investment advice; markets carry risk."');
+    if(/\blaw\b|legal|court|\brto\b|police|tax\b/.test(s)) o.push('Legal/regulatory topic: add "General information only - not legal advice; rules change, verify with official sources."');
+    return o.length ? 'TOPIC DISCLAIMERS: ' + o.join(' ') : '';
+  }
+  /* kinds: 'image' | 'video' | 'music' | 'social' | 'seo' | 'nblm' | 'news' (combine with '+', e.g. 'video+news') */
+  window.ksCompliance = function(kind, rowText){
+    var parts = [CORE], ks = String(kind || '').split('+');
+    ks.forEach(function(k){ if(KIND[k]) parts.push('FORMAT-SPECIFIC - ' + KIND[k]); });
+    var ex = extra(rowText); if(ex) parts.push(ex);
+    return parts.join('\n');
+  };
+  function kindFor(id){
+    var def = null; try{ def = PROMPT_DEFS.filter(function(d){ return d.id === id; })[0]; }catch(e){}
+    if(id === 'nblm_video') return 'video+nblm';
+    if(!def) return 'social';
+    if(/^music_4img/.test(id)) return 'music+image';
+    return {image:'image', video:'video', music:'music', social:'social', text:'social', seo:'seo'}[def.filter] || 'social';
+  }
+  function addTo(id, text){
+    if(typeof text !== 'string' || text.indexOf(MARK) > -1) return text;
+    var row = ''; try{ row = JSON.stringify(appState.selectedRow || {}); }catch(e){}
+    return text.replace(/\s+$/, '') + '\n\n' + window.ksCompliance(kindFor(id), row);
+  }
+  /* single choke point: everything shown, copied, saved or downloaded passes through renderPrompts */
+  if(typeof renderPrompts === 'function'){
+    var _rp = renderPrompts;
+    renderPrompts = function(prompts){
+      var q = prompts;
+      try{ q = {}; Object.keys(prompts).forEach(function(id){ q[id] = addTo(id, prompts[id]); }); }catch(e){ q = prompts; }
+      return _rp(q);
+    };
+  }
+})();
+</script>
+
 <script id="ks-news-video-addon-js">
 /* ═══════════════════════════════════════════════════════════════════
    ADD-ON v1 — (1) 📰 News & Current Affairs Prompt Studio
@@ -5404,6 +5466,7 @@ function vidPrompt(o){
   L.push('  • Maintain character, colour and location continuity across all clips.');
   L.push('  • ' + (TOOL_HINT[o.tool] || TOOL_HINT['Any AI video tool']));
   (o.rules || []).forEach(r => L.push('  • ' + r));
+  if(window.ksCompliance) L.push('\n' + window.ksCompliance(o.compKind || 'video', o.compText || ''));
   if(o.extra) L.push('\n' + o.extra);
   return L.join('\n');
 }
@@ -5426,7 +5489,8 @@ function vidFromDef(def, row, vs){
     name: def.name + ' → Video', goal: goalFor(def), content, ar, arNote: vs.asp === 'auto' ? (a.note || '') : '',
     dur, style, cam: vs.cam === 'auto' ? 'Choose the best camera movement for each beat' : CAM_TXT[vs.cam],
     aud: AUD_TXT[vs.aud], lang, subs: vs.subs, tool: vs.tool,
-    extra: vs.brand ? brandTxt() : (window.ksUserBrandBlock ? ksUserBrandBlock() : '') + (window.ksEngageBlock ? ksEngageBlock() : '')
+    compKind: 'video', compText: JSON.stringify(row),
+    extra: vs.brand ? brandTxt() : ''
   });
 }
 
@@ -5684,39 +5748,6 @@ const TOOL_OPTS = [['Any AI','Any AI tool']].concat(NTOOLS.map(t=>[t.k, t.k === 
 const WINDOWS = [['today','📅 Today (last 24 hours)'],['live','🔴 Live — right now'],['3d','Last 3 days'],['week','This week (last 7 days)'],['month','This month (last 30 days)'],['custom','🗓️ Specific date…']];
 const TONES = [['Neutral and factual','Neutral & factual'],['Simple, student-friendly','Simple (student-friendly)'],['Professional and analytical','Professional / analytical'],['Engaging and viral','Engaging / viral'],['Urgent breaking-news','Breaking-news style']];
 const LENGTHS = [['Short','Short'],['Medium','Medium'],['Detailed','Detailed / long']];
-/* ADD-ON: extra topics, presets and output types (additive only) */
-[
-['📈 Finance & Markets','💹','Mid & Small Cap Stocks;F&O / Options Market;Quarterly Results;SEBI Rules & Market Regulation;Forex & Rupee Rate;Petrol, Diesel & LPG Prices;Union & State Budget;GST Updates;Insurance;MSME & Small Business;E-commerce & Retail;Auto Industry Sales;Pharma Industry;IT Industry & Layoffs'],
-['💻 Technology & Science','🔬','AI Tools & App Launches;Robotics;Quantum Computing;Social Media Platform Updates;UPI & Fintech Apps;Drones;Biotechnology;Medical Research Breakthroughs;Physics & Astronomy;Data Privacy Law (DPDP);Digital India'],
-['🏏 Sports','🏅','Test Cricket;Women\'s Cricket;Domestic Cricket (Ranji etc.);Table Tennis;Athletics;Shooting;Archery;Weightlifting;Golf;Volleyball;Kho-Kho;Para Sports'],
-['🏛️ Politics & Governance','🏛️','PM & Union Cabinet;New Laws & Amendments;Election Commission;Government Appointments;Panchayat & Municipal Elections;Public Protests;Corruption & Investigations'],
-['🌍 World','🌐','UK;Canada;Australia;Japan & Korea;Gulf Countries;Israel & Gaza;Pakistan;Bangladesh;Nepal & Sri Lanka;Trade Tariffs;BRICS, G20 & SCO;Global Summits'],
-['🎓 Exam & Current Affairs','📚','Daily Current Affairs (One-liners);Awards & Honours (Exam);Appointments & Resignations;Books & Authors;Important Days & Themes;Reports & Indices;Defence Exercises;MoUs & Agreements;Obituaries of Notable People;NEET & JEE Updates;GSEB Board Updates;CBSE & ICSE Updates;TET / TAT Teacher Exams;Police & Forest Recruitment;University Admissions'],
-['📍 Gujarat & Local','📍','Gujarat Top News;Saurashtra News;Surendranagar District;Ahmedabad;Surat;Vadodara;Rajkot;Bhavnagar;Jamnagar;Junagadh;Morbi;Kutch;Gandhinagar;North Gujarat;South Gujarat;Gujarat Government Schemes;Gujarat Jobs (OJAS);Gujarat Weather & Monsoon;APMC Market Yard Prices'],
-['🏙️ Major Cities','🏙️','Mumbai;Delhi NCR;Bengaluru;Hyderabad;Chennai;Kolkata;Pune;Jaipur;Lucknow;Indore'],
-['🌱 Society, Environment & Lifestyle','🌿','Good News & Positive Stories;Women & Child Welfare;Senior Citizens;Road Safety & Traffic Rules;Aviation;Water & Irrigation;Pollution & Air Quality;Astrology & Panchang;Pets & Animals;Parenting']
-].forEach(function(a){
-  let g = CATS.find(x=>x.g===a[0]); if(!g){ g={g:a[0],i:[]}; CATS.push(g); }
-  a[2].split(';').forEach(function(l){
-    if(!CATS.some(x=>x.i.some(it=>it[1]===l))) g.i.push([a[1],l,'Latest verified news and key developments on '+l+(a[0].indexOf('Gujarat')>-1?' (Gujarat, India; include Gujarati-language local sources)':'')+'.']);
-  });
-});
-PRESETS.push(
- ['📍 Gujarat Daily',['Gujarat Top News','Saurashtra News','Gujarat Government Schemes','Gujarat Weather & Monsoon','APMC Market Yard Prices']],
- ['🩺 NEET Aspirant',['NEET & JEE Updates','Medical Education (NEET / MBBS / PG)','Science & Innovation','Scholarships']],
- ['💼 Job Seeker',['Jobs & Recruitment','Govt Exams (UPSC / GPSC / SSC / Banking)','Results, Admit Cards & Notifications','Gujarat Jobs (OJAS)']],
- ['😊 Good News',['Good News & Positive Stories','Science & Innovation','Women\'s Sports']]
-);
-OUTS.push(
- ['timeline','🗓️','Timeline','a clear date-wise timeline of how the biggest stories developed, ending with what to watch next.'],
- ['debate','⚖️','Debate / GD Points','group-discussion notes on the most debated story: background, points for, points against, facts to cite and a balanced conclusion.'],
- ['interview','🎤','Interview Q&A','{n2} likely interview questions on these stories with short balanced model answers.'],
- ['oneliner','✏️','One-liner Revision','{n2} one-line current-affairs facts for quick revision, grouped by topic.'],
- ['shorts','📱','Shorts Series Pack','{n} separate 30-second Shorts scripts, each with a hook, voice-over, on-screen text and caption.'],
- ['thumb','🎯','Thumbnail Prompt','3 ready-to-paste YouTube thumbnail image prompts (16:9) with short headline text, layout and colours.'],
- ['kids','🧒','School Assembly News','a school assembly news reading in simple words with a thought for the day; keep content suitable for children.'],
- ['poll','📊','Polls & Engagement Posts','{n} neutral audience poll questions with 4 options each, plus a short caption.']
-);
 const CIDX = {};
 CATS.forEach(g=>g.i.forEach(it=>{ CIDX[it[1]] = {e:it[0], label:it[1], hint:it[2], group:g.g}; }));
 const sel = new Map(), outSel = new Set(['digest']);
@@ -5814,55 +5845,6 @@ function initNews(){
 
   restore(); paint(); paintOut();
 }
-
-/* ADD-ON: sector-wise prompts with branded intro / outro */
-function ksnSectorText(o, groups){
-  const cats = [].concat(...groups.map(g=>g.items));
-  const me = id => { const e = document.getElementById(id); return e ? e.value.trim() : ''; };
-  const on = document.getElementById('bkOn');
-  const brand = (!on || on.checked) ? (me('ksUserBusiness') || me('ksUserName')) : '';
-  const who = brand ? '“' + brand + '”' : (o.brand ? '“K Spider AI”' : '');
-  const by = brand && o.brand ? ' (Powered by K Spider AI)' : '';
-  const map = groups.map((g,i)=>(i+1) + '. ' + g.name + ': ' + g.items.map(c=>c.label).join(', ')).join('\n');
-  const research = researchBlock(o, cats).replace(/🎯 TOPICS: .*/, () => '🎯 SECTORS AND TOPICS (research EVERY topic):\n' + map);
-  const extra = o.brand ? brandTxt() : (window.ksUserBrandBlock ? ksUserBrandBlock() : '') + (window.ksEngageBlock ? ksEngageBlock() : '');
-  return [research, '', '━━ STEP 2 — SECTOR-WISE OUTPUT (follow exactly) ━━',
-    'Create ' + groups.length + ' completely separate, ready-to-post news update(s), one for EACH sector above, in the same order. Never mix sectors.',
-    'Put each sector inside its OWN code block (plain text) so it can be copied with one click. Write the sector name as a heading above the block.',
-    'Inside every block, in this order:',
-    '1. INTRO: a fresh 1–2 line greeting' + (who ? ' from ' + who + by : '') + ', naming the sector and today’s date.',
-    '2. NEWS: up to ' + o.n + ' verified stories of this sector only — headline, 2–3 line summary, why it matters, source name and date.',
-    '3. QUESTION: one short question about this sector’s news.',
-    '4. OUTRO: thank the audience' + (who ? ' on behalf of ' + who + by : '') + ', invite them to Like, Share and Subscribe / Follow, add the available contact and handles, then 3–5 hashtags.',
-    'If a sector has no verified story in the time window, say so inside its block. Do not invent news. If the reply gets too long, stop after a complete sector and ask me to type “continue”.',
-    '', styleBlock(o), '', rulesBlock(o, cats)].join('\n') + extra;
-}
-function ksnSectorPack(){
-  if(!sel.size){ toast('⚠️ Pehle topics select karo'); return; }
-  const by = {};
-  sel.forEach(c=>{ (by[c.group] = by[c.group] || []).push(c); });
-  const groups = Object.keys(by).map(k=>({name:k, items:by[k]})), o = readOpts();
-  const out = document.getElementById('ksxSectors');
-  out.innerHTML = '';
-  const card = (title, text, main) => {
-    const d = document.createElement('div'); d.style.cssText = 'border:1px solid var(--border);border-radius:12px;padding:10px;margin-top:10px';
-    const b = document.createElement('button'); b.type = 'button';
-    b.className = 'ks-btn ks-btn-sm ' + (main ? 'ks-btn-primary' : 'ks-btn-secondary');
-    b.textContent = '📋 Copy — ' + title; b.onclick = () => { copy(text); toast('✅ Copied: ' + title); };
-    const t = document.createElement('textarea'); t.readOnly = true; t.value = text; t.className = 'ks-input'; t.rows = 4; t.style.marginTop = '8px';
-    d.append(b, t); out.appendChild(d);
-  };
-  if(groups.length > 1) card('Badha sector (ek j prompt)', ksnSectorText(o, groups), true);
-  groups.forEach(g=>card(g.name, ksnSectorText(o, [g])));
-  out.scrollIntoView({behavior:'smooth', block:'start'});
-}
-setTimeout(function(){
-  const gen = document.getElementById('ksnGen'); if(!gen || document.getElementById('ksxSectorBtn')) return;
-  const b = document.createElement('button'); b.type = 'button'; b.id = 'ksxSectorBtn'; b.className = 'ks-btn ks-btn-primary';
-  b.style.cssText = 'width:100%;margin-top:10px'; b.textContent = '📦 Sector-wise Prompts (Intro + Outro)'; b.onclick = ksnSectorPack;
-  const out = document.createElement('div'); out.id = 'ksxSectors';
-  gen.parentNode.insertAdjacentElement('afterend', out); out.insertAdjacentElement('beforebegin', b);
-}, 800);
 
 function paint(){
   document.querySelectorAll('#ksnCats .ksn-chip').forEach(c=>c.classList.toggle('on', sel.has(c.dataset.k)));
@@ -5964,7 +5946,8 @@ function newsPrompt(o, ot, cats){
     const instr = ot[3].replace('{n2}', n2).replace('{n}', o.n);
     t = [researchBlock(o, cats), '', '━━ STEP 2 — OUTPUT ━━', 'Using ONLY the verified findings from Step 1, create ' + instr, '', styleBlock(o), '', rulesBlock(o, cats)].join('\n');
   }
-  if(ot[3] !== 'VIDEO') t += o.brand ? brandTxt() : (window.ksUserBrandBlock ? ksUserBrandBlock() : '') + (window.ksEngageBlock ? ksEngageBlock() : '');
+  if(o.brand && ot[3] !== 'VIDEO') t += brandTxt();
+  if(ot[3] !== 'VIDEO' && window.ksCompliance) t += '\n\n' + window.ksCompliance('news', cats.map(c=>c.label).join(' '));
   return t;
 }
 function newsVideoPrompt(o, cats){
@@ -5979,7 +5962,8 @@ function newsVideoPrompt(o, cats){
     cam: vs.cam === 'auto' ? 'Choose the best camera movement for each beat' : CAM_TXT[vs.cam], aud: AUD_TXT[vs.aud], lang:o.lang, subs:vs.subs, tool:vs.tool,
     extraSpec: `  • Number of stories to cover: ${o.n}`,
     rules:['Any on-screen number, score, price or date must match the researched source exactly; add the source name on screen.','Use generic/abstract or illustrated visuals for people in the news — never fake footage that could pass as real news footage.'],
-    extra: o.brand ? brandTxt() : (window.ksUserBrandBlock ? ksUserBrandBlock() : '') + (window.ksEngageBlock ? ksEngageBlock() : '')
+    compKind: 'video+news', compText: cats.map(c=>c.label).join(' '),
+    extra: o.brand ? brandTxt() : ''
   });
 }
 
@@ -6180,11 +6164,11 @@ initNews();
   if(window.__ksAiTool) return; window.__ksAiTool = 1;
   var toast = function(m){ try{ showToast(m); }catch(e){} };
   var TOOLS = [
-    {re:/chat\.openai\.com|chatgpt\.com/i, name:'ChatGPT',    url:function(q){ return 'https://chatgpt.com/?q=' + q; }},
-    {re:/claude\.ai/i,                     name:'Claude',     url:function(q){ return 'https://claude.ai/new?q=' + q; }},
-    {re:/perplexity\.ai/i,                 name:'Perplexity', url:function(q){ return 'https://www.perplexity.ai/search?q=' + q; }},
-    {re:/copilot\.microsoft\.com/i,        name:'Copilot',    url:function(q){ return 'https://copilot.microsoft.com/?q=' + q; }},
-    {re:/grok\.com/i,                      name:'Grok',       url:function(q){ return 'https://grok.com/?q=' + q; }}
+    {re:/chat\.openai\.com|chatgpt\.com/i, name:'ChatGPT',    max:12000, url:function(q){ return 'https://chatgpt.com/?q=' + q; }},
+    {re:/claude\.ai/i,                     name:'Claude',     max:12000, url:function(q){ return 'https://claude.ai/new?q=' + q; }},
+    {re:/perplexity\.ai/i,                 name:'Perplexity', max:12000, url:function(q){ return 'https://www.perplexity.ai/search?q=' + q; }},
+    {re:/copilot\.microsoft\.com/i,        name:'Copilot',    max:6000, url:function(q){ return 'https://copilot.microsoft.com/?q=' + q; }},
+    {re:/grok\.com/i,                      name:'Grok',       max:6000, url:function(q){ return 'https://grok.com/?q=' + q; }}
   ];
   var MAXQ = 7500;                           /* safe length of an encoded URL parameter */
   function legacyCopy(t){
@@ -6192,7 +6176,7 @@ initNews();
       document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, t.length); var ok = document.execCommand('copy'); ta.remove(); return ok; }catch(e){ return false; }
   }
   function copyNow(t){ var ok = legacyCopy(t); try{ if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).catch(function(){}); }catch(e){} return ok; }
-  function compact(t){ return t.replace(/[═─━▬]{3,}/g, '---').replace(/\n{3,}/g, '\n\n').trim(); }
+  function compact(t){ return t.replace(/[═─━▬]{3,}/g, '---').replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim(); }
   function hostName(u){ try{ return new URL(u).hostname.replace(/^www\./, '').split('.')[0]; }catch(e){ return 'AI tool'; } }
 
   /* open `url` and put `text` there: copy first (needs focus), then open — pre-filled when possible */
@@ -6202,7 +6186,7 @@ initNews();
     var target = url, filled = false;
     if(spec){
       var enc = encodeURIComponent(compact(text));
-      if(enc.length <= MAXQ){ target = spec.url(enc); filled = true; }
+      if(enc.length <= (spec.max || MAXQ)){ target = spec.url(enc); filled = true; }
     }
     var w = null; try{ w = window.open(target, '_blank'); if(w){ try{ w.opener = null; }catch(e){} } }catch(e){}
     var nm = spec ? spec.name : hostName(url);
@@ -6558,189 +6542,5 @@ initNews();
 <script>(function(){function scrub(r){if(!r)return;var w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT,null,false),n;while((n=w.nextNode())){if(/^\s*(advertisement|advertisements|ad|ads|sponsored)\s*$/i.test(n.nodeValue||''))n.nodeValue='';}}function all(){document.querySelectorAll('.ks-adbanner,.ks-adtop,.ks-adaftertool,.ks-adbottom,.ks-adsidebar,[data-ks-slot]').forEach(scrub);}all();new MutationObserver(all).observe(document.body,{childList:true,subtree:true,characterData:true});})();</script>
 
 <div id="ks-legal-foot" style="text-align:center;font:12px/1.6 system-ui,Arial,sans-serif;color:#667;padding:14px 10px;border-top:1px solid rgba(128,128,128,.25);margin-top:20px"><a href="/about.html" style="color:inherit;margin:0 7px">About</a>·<a href="/contact.html" style="color:inherit;margin:0 7px">Contact</a>·<a href="/privacy-policy.html" style="color:inherit;margin:0 7px">Privacy</a>·<a href="/terms.html" style="color:inherit;margin:0 7px">Terms</a>·<a href="/disclaimer.html" style="color:inherit;margin:0 7px">Disclaimer</a> · © KSpiderAI.in</div>
-<style id="ks-news-plus-css">
-.ksx-bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-.ksx-g{margin-left:8px;border:1px solid var(--border);background:var(--bg-panel);color:var(--text-2);border-radius:50px;font-size:10px;padding:3px 9px;cursor:pointer;text-transform:none}
-#ksnCats .ksn-gt{cursor:pointer}
-#ksnCats .ksx-col .ksn-chips{display:none}
-#ksnCats.ksx-only .ksn-chip:not(.on){display:none}
-#ksnCats.ksx-tall{max-height:none}
-</style>
-<script id="ks-news-plus-js">
-(function(){
-var tries=0;
-function init(){
-  var box=document.getElementById('ksnCats');
-  if(!box||!box.querySelector('.ksn-chip')){ if(++tries<50) setTimeout(init,200); return; }
-  var $=function(i){return document.getElementById(i);};
-  var say=function(m){try{showToast(m);}catch(e){}};
-  var all=function(s,r){return Array.prototype.slice.call((r||box).querySelectorAll(s));};
-  var set=function(chips,on){chips.forEach(function(c){if(c.classList.contains('on')!==on)c.click();});};
-  var btn=function(label,cls,fn){var b=document.createElement('button');b.type='button';b.className=cls;b.textContent=label;b.onclick=function(e){e.stopPropagation();fn(b);};return b;};
-  all('.ksn-grp').forEach(function(g){
-    var t=g.querySelector('.ksn-gt');
-    t.onclick=function(){g.classList.toggle('ksx-col');};
-    t.appendChild(btn('Select all','ksx-g',function(){set(all('.ksn-chip',g).filter(function(c){return c.style.display!=='none';}),true);if(box.querySelectorAll('.ksn-chip.on').length>40)say('⚠️ 40 se zyada topics par prompt me pehle 40 hi jayenge');}));
-    t.appendChild(btn('Clear','ksx-g',function(){set(all('.ksn-chip',g),false);}));
-  });
-  var bar=document.createElement('div');bar.className='ksx-bar';
-  var c='ks-btn ks-btn-secondary ks-btn-sm';
-  var read=function(){try{return JSON.parse(localStorage.getItem('ksn_myset')||'[]');}catch(e){return [];}};
-  bar.appendChild(btn('⭐ Save my set',c,function(){var k=all('.ksn-chip.on').map(function(x){return x.dataset.k;});if(!k.length){say('⚠️ Pehle topics select karo');return;}try{localStorage.setItem('ksn_myset',JSON.stringify(k));say('✅ My set saved');}catch(e){say('⚠️ Save nahi ho paya');}}));
-  bar.appendChild(btn('📂 Load my set',c,function(){var k=read();if(!k.length){say('⚠️ Abhi koi set saved nahi hai');return;}all('.ksn-chip').forEach(function(x){if(x.classList.contains('on')!==(k.indexOf(x.dataset.k)>-1))x.click();});}));
-  bar.appendChild(btn('👁 Selected only',c,function(b){b.textContent=box.classList.toggle('ksx-only')?'👁 Show all':'👁 Selected only';}));
-  bar.appendChild(btn('🎲 Surprise 5',c,function(){set(all('.ksn-chip.on'),false);var a=all('.ksn-chip');for(var i=0;i<5&&a.length;i++)a.splice(Math.floor(Math.random()*a.length),1)[0].click();}));
-  bar.appendChild(btn('↕️ Full list',c,function(b){b.textContent=box.classList.toggle('ksx-tall')?'↕️ Short list':'↕️ Full list';}));
-  bar.appendChild(btn('➖ Fold / unfold',c,function(){var g=all('.ksn-grp'),f=!g[0].classList.contains('ksx-col');g.forEach(function(x){x.classList.toggle('ksx-col',f);});}));
-  box.parentNode.insertBefore(bar,box);
-  $('ksnSearch').addEventListener('input',function(){all('.ksn-grp').forEach(function(g){g.classList.remove('ksx-col');});});
-  var f=$('ksnFocus'),q=document.createElement('div');q.className='ksx-bar';q.style.marginTop='8px';
-  ['Latest update','Impact on common people','Gujarat angle','For students','Explain background','Numbers & data'].forEach(function(t){
-    q.appendChild(btn('+ '+t,c,function(){if(f.value.indexOf(t)<0)f.value=(f.value?f.value+', ':'')+t;}));});
-  q.appendChild(btn('✖ Clear',c,function(){f.value='';}));
-  f.parentNode.appendChild(q);
-  f.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();$('ksnGen').click();}});
-  var o=$('ksnOuts'),ob=document.createElement('div');ob.className='ksx-bar';ob.style.marginTop='8px';
-  ob.appendChild(btn('☑️ All outputs',c,function(){set(all('.ksn-out',o),true);say('Max 40 prompts ek baar me banenge');}));
-  ob.appendChild(btn('⬜ Only News Digest',c,function(){set(all('.ksn-out[data-o="digest"]',o),true);set(all('.ksn-out:not([data-o="digest"])',o),false);}));
-  o.parentNode.appendChild(ob);
-}
-init();
-})();
-</script>
-<script id="ks-brandkit-js">
-/* ADD-ON: user Brand Kit + co-branding in every prompt (additive) */
-(function(){
-var KEY='ksn_brandkit';
-var F=[['tagline','Tagline / Slogan','e.g. Padhai ab aasaan',100],['industry','Business type / Niche','e.g. Coaching classes',80],['audience','Target audience','e.g. Class 10-12 students, Gujarat',100],['web','Website','e.g. www.yourbrand.in',100],['insta','Instagram / Facebook','@yourpage',80],['wa','WhatsApp number','+91 …',20],['colors','Brand colours','e.g. Navy blue and gold',80],['logo','Logo description','e.g. Round logo with a blue lion',120],['cta','Call to action','e.g. Admission open, call today',100],['offer','Current offer (optional)','e.g. Free demo class this week',100]];
-var $=function(i){return document.getElementById(i);};
-var val=function(i){var e=$(i);return e?String(e.value).replace(/\s+/g,' ').trim():'';};
-window.ksUserBrandBlock=function(){
-  var on=$('bkOn'); if(on&&!on.checked) return '';
-  var L=[], add=function(label,v){if(v)L.push('• '+label+': '+v);};
-  [['Brand','ksUserBusiness','chkBusiness'],['Creator','ksUserName','chkName'],['Handle','ksUserHandle','chkHandle'],['City','ksUserCity','chkCity'],['Contact','ksUserContact','chkContact'],['YouTube','ksUserYT','chkYT']].forEach(function(a){
-    if($(a[2])&&$(a[2]).checked) add(a[0],val(a[1]));});
-  F.forEach(function(f){add(f[1].replace(' (optional)',''),val('bk_'+f[0]));});
-  if(!L.length) return '';
-  return '\n\n[USER BRANDING — COMPULSORY, THIS IS THE PRIMARY BRAND]\n'+L.join('\n')+
-  '\n\nHOW TO APPLY (use only the details listed above; never invent a number, link, offer or claim):'+
-  '\n• Hierarchy: the user’s brand leads; any K Spider AI credit stays as a small secondary "Powered by" line.'+
-  '\n• Image / poster / thumbnail: brand name or logo at top-left, contact strip at the bottom, brand colours if given, all text readable on a phone.'+
-  '\n• Video / reel / audio: brand intro in the first 5 seconds, small on-screen watermark, end card with call to action and contact.'+
-  '\n• Blog / script / caption / message: mention the brand naturally once near the start and close with the call to action, contact and handles.'+
-  '\n• Hashtags and SEO: add one branded hashtag and local keywords where the format allows.'+
-  '\n• Match tone and examples to the business type and target audience. Keep factual or news content neutral; branding must not change facts.';
-};
-var base=window.brandingBlock;
-window.brandingBlock=function(){return base()+ksUserBrandBlock();};
-var gen=window.generatePrompts;
-if(gen) window.generatePrompts=function(row){
-  var out=gen.apply(this,arguments), mine=ksUserBrandBlock();
-  if(mine) Object.keys(out).forEach(function(k){if(typeof out[k]==='string'&&out[k].indexOf('[USER BRANDING')<0) out[k]+=mine;});
-  return out;
-};
-function init(){
-  var save=$('ksSaveProfile'); if(!save||$('bkOn')) return;
-  var data={}; try{data=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){}
-  var box=document.createElement('details'); box.style.margin='4px 0 10px';
-  box.innerHTML='<summary style="cursor:pointer;font-weight:700;font-size:12px;color:var(--accent2)">🎨 Brand Kit (advanced branding)</summary>'+
-    F.map(function(f){return '<label class="ks-label" for="bk_'+f[0]+'" style="margin-top:8px">'+f[1]+'</label><input class="ks-input" id="bk_'+f[0]+'" type="text" maxlength="'+f[3]+'" placeholder="'+f[2]+'">';}).join('');
-  var wrap=document.createElement('div');
-  wrap.innerHTML='<label style="display:flex;gap:7px;align-items:center;font-size:12px;color:var(--text-2);margin:8px 0"><input type="checkbox" id="bkOn"> Har prompt me meri branding jodo</label><div id="bkView" style="white-space:pre-line;font-size:11px;color:var(--text-3);margin-bottom:8px"></div>';
-  save.parentNode.insertBefore(box,save); save.parentNode.insertBefore(wrap,save);
-  F.forEach(function(f){$('bk_'+f[0]).value=data[f[0]]||'';});
-  $('bkOn').checked=data.on!==false;
-  try{var pr=JSON.parse(KS.safeLS.get('profile')||'null');
-    if(pr)[['chkName','includeName'],['chkHandle','includeHandle'],['chkBusiness','includeBusiness'],['chkContact','includeContact'],['chkCity','includeCity'],['chkYT','includeYT']].forEach(function(a){if(typeof pr[a[1]]==='boolean')$(a[0]).checked=pr[a[1]];});}catch(e){}
-  function view(){
-    var s=ksUserBrandBlock(), lines=s.split('\n').filter(function(l){return l.indexOf('• ')===0&&l.indexOf(': ')>0;}).slice(0,-5);
-    $('bkView').textContent=lines.length?'Prompt me ye jayega:\n'+lines.join('\n'):'Apni details bharo, wo yahan dikhengi.';
-  }
-  function store(){var o={on:$('bkOn').checked};F.forEach(function(f){o[f[0]]=val('bk_'+f[0]);});try{localStorage.setItem(KEY,JSON.stringify(o));}catch(e){}view();}
-  box.addEventListener('input',store); $('bkOn').addEventListener('change',store);
-  [['ksUserName','chkName'],['ksUserHandle','chkHandle'],['ksUserBusiness','chkBusiness'],['ksUserCity','chkCity'],['ksUserContact','chkContact'],['ksUserYT','chkYT']].forEach(function(a){
-    $(a[0]).addEventListener('input',function(){$(a[1]).checked=!!this.value.trim();view();});
-    $(a[1]).addEventListener('change',view);});
-  view();
-}
-if(document.readyState==='complete') setTimeout(init,0); else window.addEventListener('load',init);
-})();
-</script>
-<script id="ks-engage-js">
-/* ADD-ON: content question + Like/Share/Subscribe in every prompt (additive) */
-(function(){
-var KEY='ksn_engage', STY={auto:'Choose the format that suits the topic best (opinion, A/B choice, quiz or personal experience).',ab:'Ask an A or B choice question so people can answer with one letter.',quiz:'Ask a quiz question based on the content; invite answers in comments and do not reveal the answer immediately.',opinion:'Ask for the audience’s opinion with a balanced, neutral question.',exp:'Ask people to share their own experience or memory related to the topic.'};
-var st={on:true,style:'auto'};
-try{var s=JSON.parse(localStorage.getItem(KEY)||'null'); if(s) st={on:s.on!==false,style:STY[s.style]?s.style:'auto'};}catch(e){}
-window.ksEngageBlock=function(){
-  if(!st.on) return '';
-  return '\n\n[PUBLIC ENGAGEMENT — COMPULSORY IN THE FINAL OUTPUT]'+
-  '\n1. Question: add ONE short, easy question directly about this specific content (never a generic one). '+STY[st.style]+
-  '\n2. Call to action: warmly encourage the audience to Like, Share and Subscribe (or Follow and Save, as fits the platform), and to answer in the comments. Give one real reason, e.g. more content like this.'+
-  '\n3. Placement: video / reel / audio — ask the question on screen and in voice before the end, then the call to action in the last 5-8 seconds. Post / caption / thread / message — question near the end, then the call to action. Image / poster / thumbnail — a small footer “Like • Share • Subscribe” with a very short question if space allows. Blog / article — closing section.'+
-  '\n4. Write both in the same language and tone as the content, in fresh wording each time. With several outputs, give each its own question.'+
-  '\n5. No clickbait, fake giveaways or pressure. For deaths, disasters or other sensitive topics, use a respectful question and a gentle share-for-awareness line.';
-};
-var base=window.brandingBlock;
-window.brandingBlock=function(){return base()+ksEngageBlock();};
-var gen=window.generatePrompts;
-if(gen) window.generatePrompts=function(row){
-  var out=gen.apply(this,arguments), e=ksEngageBlock();
-  if(e) Object.keys(out).forEach(function(k){if(typeof out[k]==='string'&&out[k].indexOf('[PUBLIC ENGAGEMENT')<0) out[k]+=e;});
-  return out;
-};
-function init(){
-  var save=document.getElementById('ksSaveProfile'); if(!save||document.getElementById('egOn')) return;
-  var d=document.createElement('div'); d.style.margin='6px 0 10px';
-  d.innerHTML='<label style="display:flex;gap:7px;align-items:center;font-size:12px;font-weight:700;color:var(--accent2)"><input type="checkbox" id="egOn"> 💬 Question + Like/Share/Subscribe jodo</label><label class="ks-label" for="egStyle" style="margin-top:8px">Question no prakar</label><select class="ks-input" id="egStyle"><option value="auto">Auto (best)</option><option value="ab">A ke B choice</option><option value="quiz">Quiz</option><option value="opinion">Tamaro abhipray</option><option value="exp">Tamaro anubhav</option></select>';
-  save.parentNode.insertBefore(d,save);
-  var c=document.getElementById('egOn'), q=document.getElementById('egStyle');
-  c.checked=st.on; q.value=st.style;
-  d.addEventListener('change',function(){st={on:c.checked,style:q.value};try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}
-    try{showToast('✅ Saved. Have navo prompt generate karo');}catch(e){}});
-}
-if(document.readyState==='complete') setTimeout(init,0); else window.addEventListener('load',init);
-})();
-</script>
-<script id="ks-verify-js">
-/* ADD-ON: verify sheet data with latest info + subject-based audience question (additive) */
-(function(){
-var KEY='ksn_verify', on=true;
-try{on=localStorage.getItem(KEY)!=='0';}catch(e){}
-var baseQ=window.ksEngageBlock;
-if(baseQ) window.ksEngageBlock=function(){
-  var b=baseQ(); if(!b) return '';
-  return b+'\n6. SUBJECT-BASED QUESTION (overrides any generic question): first identify the subject and exact topic of this content, then ask about THAT topic or a closely related concept. Physics / Chemistry / Biology / Maths / exam topics: a concept or short numerical question with options A, B, C, D, matched to the audience level. History / GK / current affairs: a factual question from the same topic. Music / film / entertainment: a trivia or favourite-choice question about that work or artist. Finance: an opinion or concept question, never buy/sell advice. Health: an awareness question, never diagnosis. Technology / business / sports / any other subject: a question a follower of that subject would enjoy answering.'+
-  '\n7. Invite people to write their answer in the comments. Do not reveal it in the post. Check the question and answer for correctness, then give the correct answer with a one-line reason separately, after the content, under “For creator only — reply / pin later”.';
-};
-var gen=window.generatePrompts;
-if(gen) window.generatePrompts=function(row){
-  var out=gen.apply(this,arguments);
-  if(!on||!row) return out;
-  var get=function(k){return k&&row[k]?KS.clean(row[k]):'';};
-  var title=get(appState.colTitle)||get(appState.columns[0])||'the topic below', sub=get(appState.colSub), year=get(appState.colYear);
-  var today=new Date().toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'});
-  var head='[STEP 0 — VERIFY AND UPDATE BEFORE CREATING ANYTHING]\n'+
-    'Topic: '+title+(sub?' | '+sub:'')+(year?' | '+year:'')+'\nDate this prompt was made: '+today+'\n'+
-    '• The data in this prompt comes from my sheet. Treat it as the starting point; it may be old or contain mistakes.\n'+
-    '• Search the web and check the key facts about this exact topic, preferring official and reliable sources. Then look for the latest developments as of today.\n'+
-    '• If the sheet and a reliable current source differ, use the verified current fact and list the change after the output as “Sheet value → Latest value (source, date)”.\n'+
-    '• Add a relevant latest update only if it is real and about this same topic. For timeless topics, keep the established facts and do not force news.\n'+
-    '• If you cannot access the web, or are making an image / audio where you cannot search, say that the facts are unverified (outside the artwork) and do not claim anything is “latest”. Never invent facts, figures or sources.\n'+
-    'Then follow the instructions below.\n\n';
-  Object.keys(out).forEach(function(k){if(typeof out[k]==='string'&&out[k].indexOf('[STEP 0')<0) out[k]=head+out[k];});
-  return out;
-};
-function init(){
-  var save=document.getElementById('ksSaveProfile'); if(!save||document.getElementById('vfOn')) return;
-  var l=document.createElement('label'); l.style.cssText='display:flex;gap:7px;align-items:center;font-size:12px;font-weight:700;color:var(--accent2);margin:6px 0 10px';
-  l.innerHTML='<input type="checkbox" id="vfOn"> 🔍 Sheet data verify + latest update jodo';
-  save.parentNode.insertBefore(l,save);
-  var c=document.getElementById('vfOn'); c.checked=on;
-  c.onchange=function(){on=c.checked;try{localStorage.setItem(KEY,on?'1':'0');}catch(e){} try{showToast('✅ Saved. Ab naya prompt generate karo');}catch(e){}};
-}
-if(document.readyState==='complete') setTimeout(init,0); else window.addEventListener('load',init);
-})();
-</script>
 </body>
 </html>
