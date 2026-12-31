@@ -2849,33 +2849,40 @@ function brandingBlock(){
 
 /* ── PARSE GOOGLE SHEET CSV ── */
 function parseCSV(text){
-  const lines = text.split('\n').filter(l=>l.trim());
-  if(lines.length < 2) return {columns:[], data:[]};
-  function parseRow(row){
-    const result = [];
-    let current = '';
-    let inQuotes = false;
-    for(let i=0;i<row.length;i++){
-      const ch = row[i];
-      if(ch==='"'){
-        if(inQuotes && row[i+1]==='"'){current+='"';i++;}
-        else inQuotes = !inQuotes;
-      } else if(ch===',' && !inQuotes){
-        result.push(current.trim());current='';
-      } else {
-        current += ch;
+  /* RFC-4180 parser: handles "quoted, cells", "" escapes, line breaks INSIDE quoted cells, CRLF and BOM */
+  text = String(text == null ? '' : text);
+  if(text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  const rows = []; let row = [], cur = '', inQ = false, start = 0;
+  const n = text.length;
+  for(let i = 0; i < n; i++){
+    const ch = text.charCodeAt(i);
+    if(inQ){
+      if(ch === 34){
+        cur += text.slice(start, i);
+        if(text.charCodeAt(i+1) === 34){ cur += '"'; i++; }
+        else inQ = false;
+        start = i + 1;
       }
+    } else if(ch === 34){
+      cur += text.slice(start, i); inQ = true; start = i + 1;
+    } else if(ch === 44){
+      cur += text.slice(start, i); row.push(cur.trim()); cur = ''; start = i + 1;
+    } else if(ch === 10 || ch === 13){
+      cur += text.slice(start, i); row.push(cur.trim()); cur = '';
+      if(ch === 13 && text.charCodeAt(i+1) === 10) i++;
+      start = i + 1; rows.push(row); row = [];
     }
-    result.push(current.trim());
-    return result;
   }
-  const columns = parseRow(lines[0]).map(c=>KS.clean(c));
+  cur += text.slice(start);
+  if(cur.length || row.length){ row.push(cur.trim()); rows.push(row); }
+  const lines = rows.filter(r => r.some(v => v !== ''));
+  if(lines.length < 2) return {columns:[], data:[]};
+  const columns = lines[0].map(c => KS.clean(c));
   const data = [];
-  for(let i=1;i<lines.length;i++){
-    const vals = parseRow(lines[i]);
-    if(vals.every(v=>!v.trim())) continue;
+  for(let i = 1; i < lines.length; i++){
+    const vals = lines[i];
     const obj = {};
-    columns.forEach((col,idx)=>{ obj[col] = KS.clean(vals[idx]||''); });
+    columns.forEach((col, idx) => { obj[col] = KS.clean(vals[idx] || ''); });
     data.push(obj);
   }
   return {columns, data};
@@ -2931,35 +2938,68 @@ async function loadSheet(url, preColTitle='', preColSub='', preColYear=''){
   const checkRaw = (name, raw) => {
     if(name==='AllOrigins JSON'){ try{ raw = JSON.parse(raw).contents || ''; }catch(e){} }
     const head = raw.replace(/^\uFEFF/,'').trimStart();
-    if(head.startsWith('<') || /<html[\s>]|<!doctype|<style[\s>]/i.test(head.slice(0,3000))){
+    if(head.startsWith('<') || /<html[\s>]|<!doctype|<style[\s>]/i.test(head.slice(0,600))){
       const tt = head.match(/<title[^>]*>([^<]{0,60})/i);
       throw new Error('web page' + (tt ? ' "'+tt[1].trim()+'"' : ''));
     }
     if(!head.includes('\n')) throw new Error('empty');
     return head;
   };
-  const grab = async (name, src, ms) => {
+  /* streaming download: only gives up if NOTHING arrives for `stallMs` (so large question banks can finish) */
+  const grab = async (name, src, stallMs, totalMs, onBytes) => {
     const ctrl = new AbortController();
-    const tid = setTimeout(()=>ctrl.abort(), ms);
+    let stall = setTimeout(()=>ctrl.abort(), stallMs);
+    const total = setTimeout(()=>ctrl.abort(), totalMs);
     try{
       const r = await fetch(src, {cache:'no-store', signal:ctrl.signal});
       if(!r.ok) throw new Error('HTTP '+r.status);
-      return checkRaw(name, await r.text());
+      let raw = '';
+      if(r.body && r.body.getReader && window.TextDecoder){
+        const rd = r.body.getReader(), dec = new TextDecoder('utf-8'); let bytes = 0;
+        for(;;){
+          const c = await rd.read(); if(c.done) break;
+          bytes += c.value.length; raw += dec.decode(c.value, {stream:true});
+          clearTimeout(stall); stall = setTimeout(()=>ctrl.abort(), stallMs);
+          if(onBytes) onBytes(bytes);
+        }
+        raw += dec.decode();
+      } else { raw = await r.text(); }
+      return checkRaw(name, raw);
     }catch(e){
       throw new Error(e.name==='AbortError' ? 'timeout' : (e.name==='TypeError' ? 'blocked' : e.message));
-    }finally{ clearTimeout(tid); }
+    }finally{ clearTimeout(stall); clearTimeout(total); }
   };
-  /* saved copy of the last successful load (mobile / weak network fallback) */
+  const onBytes = b => {
+    showProgress(Math.min(70, 20 + Math.floor(b/60000)));
+    if(b > 300000) showStatus('ksSheetStatus', '⏳ Bada dataset download ho raha hai… ' + (b/1048576).toFixed(1) + ' MB', 'info');
+  };
+  /* saved copy of the last successful load (IndexedDB — big banks fit; localStorage as fallback) */
   let h = 5381; for(let k=0;k<csvUrl.length;k++){ h = ((h<<5)+h+csvUrl.charCodeAt(k))|0; }
   const cacheKey = 'ks_sheetcache_' + (h>>>0).toString(36);
+  const idb = (op, key, val) => new Promise(res => {
+    try{
+      const rq = indexedDB.open('ks_sheet_cache', 1);
+      rq.onupgradeneeded = () => rq.result.createObjectStore('s');
+      rq.onerror = () => res(null);
+      rq.onsuccess = () => {
+        const db = rq.result;
+        try{
+          const tx = db.transaction('s', op === 'get' ? 'readonly' : 'readwrite'), st = tx.objectStore('s');
+          const r = op === 'get' ? st.get(key) : op === 'put' ? st.put(val, key) : st.delete(key);
+          tx.oncomplete = () => { db.close(); res(op === 'get' ? (r.result || null) : true); };
+          tx.onerror = tx.onabort = () => { db.close(); res(null); };
+        }catch(e){ try{ db.close(); }catch(_){} res(null); }
+      };
+    }catch(e){ res(null); }
+  });
 
-  /* 1) Google directly — 2 quick attempts (the first request on mobile data often fails) */
+  /* 1) Google directly — patient for large files; one quick retry only for instant failures */
   for(let n=0; n<2 && !success; n++){
-    showProgress(18 + n*10);
-    try{ text = await grab('Google', csvUrl, 10000); success = true; }
-    catch(e){ if(n===1) failures.push('Google: '+e.message); else await new Promise(r=>setTimeout(r,700)); }
+    showProgress(18 + n*6);
+    try{ text = await grab('Google', csvUrl, 25000, 180000, onBytes); success = true; }
+    catch(e){ if(n===1 || e.message === 'timeout'){ failures.push('Google: '+e.message); break; } await new Promise(r=>setTimeout(r,700)); }
   }
-  /* 2) CORS proxies — all in parallel, first valid answer wins (no more waiting for each one in turn) */
+  /* 2) CORS proxies — all in parallel, first valid answer wins */
   if(!success){
     showProgress(40);
     const myProxy = (typeof window.KS_SHEET_PROXY==='string' && window.KS_SHEET_PROXY) ? window.KS_SHEET_PROXY : '';
@@ -2975,7 +3015,7 @@ async function loadSheet(url, preColTitle='', preColSub='', preColYear=''){
       text = await new Promise((resolve, reject)=>{
         let left = proxies.length;
         proxies.forEach(([name, src])=>{
-          grab(name, src, 14000).then(resolve, e=>{ failures.push(name+': '+e.message); if(--left===0) reject(new Error('all failed')); });
+          grab(name, src, 20000, 90000, onBytes).then(resolve, e=>{ failures.push(name+': '+e.message); if(--left===0) reject(new Error('all failed')); });
         });
       });
       success = true;
@@ -2984,21 +3024,19 @@ async function loadSheet(url, preColTitle='', preColSub='', preColYear=''){
   /* 3) last saved copy */
   if(!success){
     try{
-      const c = JSON.parse(localStorage.getItem(cacheKey) || 'null');
+      let c = await idb('get', cacheKey);
+      if(!c){ try{ c = JSON.parse(localStorage.getItem(cacheKey) || 'null'); }catch(e){} }
       if(c && c.t && c.t.includes('\n')){ text = c.t; success = true; fromCache = true; failures.push('saved copy used'); }
     }catch(e){}
   } else {
-    try{
-      if(text.length < 3500000){
-        localStorage.setItem(cacheKey, JSON.stringify({t:text, at:Date.now()}));
-        /* keep at most 6 saved sheets */
-        const keys = Object.keys(localStorage).filter(k=>k.indexOf('ks_sheetcache_')===0);
-        if(keys.length > 6){
-          keys.map(k=>{ let at=0; try{ at=JSON.parse(localStorage.getItem(k)).at||0; }catch(e){} return [k,at]; })
-              .sort((x,y)=>x[1]-y[1]).slice(0, keys.length-6).forEach(x=>localStorage.removeItem(x[0]));
-        }
-      }
-    }catch(e){ /* storage full or blocked — ignore */ }
+    idb('put', cacheKey, {t:text, at:Date.now()}).then(async ok => {
+      if(!ok) return;
+      /* keep at most 10 saved sheets */
+      const idx = (await idb('get', '__idx')) || [];
+      const next = [cacheKey].concat(idx.filter(k => k !== cacheKey));
+      next.slice(10).forEach(k => idb('del', k));
+      idb('put', '__idx', next.slice(0, 10));
+    });
   }
 
   showProgress(80);
@@ -3254,19 +3292,24 @@ function setupColumnMapping(cols, preTitle='', preSub='', preYear=''){
 }
 
 /* ── RENDER DATA LIST ── */
-function renderDataList(filter=''){
+function renderDataList(filter='', limit){
   const list = document.getElementById('ksDataList');
   const countEl = document.getElementById('ksRecordCount');
-  let items = appState.sheetData;
-  if(filter){
-    const f = filter.toLowerCase();
-    items = items.filter(row=>{
-      return Object.values(row).some(v=>String(v).toLowerCase().includes(f));
-    });
+  const all = appState.sheetData;
+  const f = filter ? filter.toLowerCase() : '';
+  const hit = [];
+  for(let k = 0; k < all.length; k++){
+    if(!f || Object.values(all[k]).some(v => String(v).toLowerCase().includes(f))) hit.push(k);
   }
+  /* big banks (thousands of questions): draw 300 at a time so phones stay fast */
+  let LIM = limit || (window.__ksDLim && window.__ksDLimF === filter ? window.__ksDLim : 300);
+  const selPos = hit.indexOf(appState.selectedIndex);
+  if(selPos >= LIM) LIM = selPos + 1;
+  window.__ksDLim = LIM; window.__ksDLimF = filter;
   list.innerHTML = '';
-  items.forEach((row,i)=>{
-    const realIdx = appState.sheetData.indexOf(row);
+  const frag = document.createDocumentFragment();
+  hit.slice(0, LIM).forEach(realIdx => {
+    const row = all[realIdx];
     const titleVal = KS.clean(row[appState.colTitle]||row[appState.columns[0]]||'—');
     const subVal = KS.clean(row[appState.colSub]||row[appState.columns[1]]||'');
     const yearVal = appState.colYear ? KS.clean(row[appState.colYear]||'') : '';
@@ -3280,9 +3323,19 @@ function renderDataList(filter=''){
       ${yearVal?`<span class="ks-data-item-badge">${KS.sanitize(yearVal)}</span>`:''}
     `;
     div.onclick = ()=> selectRow(realIdx);
-    list.appendChild(div);
+    frag.appendChild(div);
   });
-  countEl.textContent = `${items.length} of ${appState.sheetData.length} records`;
+  list.appendChild(frag);
+  const oldMore = document.getElementById('ksDataMore'); if(oldMore) oldMore.remove();
+  if(hit.length > LIM){
+    const more = document.createElement('button');
+    more.id = 'ksDataMore'; more.type = 'button'; more.className = 'ks-btn ks-btn-secondary ks-btn-sm';
+    more.style.cssText = 'width:100%;margin-top:8px;white-space:normal;height:auto;line-height:1.4';
+    more.textContent = '⬇️ Show more (' + (hit.length - LIM) + ' baaki) — ya search karo';
+    more.onclick = () => { window.__ksDLim = LIM + 300; window.__ksDLimF = filter; renderDataList(filter); };
+    list.parentNode.insertBefore(more, list.nextSibling);
+  }
+  countEl.textContent = `${hit.length} of ${all.length} records`;
 }
 
 /* ── SELECT ROW ── */
@@ -5060,7 +5113,7 @@ INBUILT_SHEETS.push(...KS_NEW_SHEETS,
   var originalMapping = setupColumnMapping;
   setupColumnMapping = function(cols, t, sub, year){
     var best;
-    [/^title[ _-]?hindi$/i, /^title/i, /^question/i, /^(sub[ _-]?)?topic/i].some(function(re){
+    [/^title[ _-]?hindi$/i, /^title/i, /^question$/i, /^question/i, /^(sub[ _-]?)?topic/i].some(function(re){
       best = cols.filter(function(c){ return re.test(c); })[0]; return !!best;
     });
     if(best){
