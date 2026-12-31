@@ -5448,7 +5448,7 @@ function vidFromDef(def, row, vs){
     name: def.name + ' → Video', goal: goalFor(def), content, ar, arNote: vs.asp === 'auto' ? (a.note || '') : '',
     dur, style, cam: vs.cam === 'auto' ? 'Choose the best camera movement for each beat' : CAM_TXT[vs.cam],
     aud: AUD_TXT[vs.aud], lang, subs: vs.subs, tool: vs.tool,
-    extra: vs.brand ? brandTxt() : (window.ksUserBrandBlock ? ksUserBrandBlock() : '') + (window.ksEngageBlock ? ksEngageBlock() : '')
+    extra: vs.brand ? brandTxt() : (window.ksUserBrandBlock ? ksUserBrandBlock() : '') + (window.ksEngageBlock ? ksEngageBlock() : '') + (window.ksSafeBlock ? ksSafeBlock() : '')
   });
 }
 
@@ -5847,7 +5847,7 @@ function ksnSectorText(o, groups){
   const by = brand && o.brand ? ' (Powered by K Spider AI)' : '';
   const map = groups.map((g,i)=>(i+1) + '. ' + g.name + ': ' + g.items.map(c=>c.label).join(', ')).join('\n');
   const research = researchBlock(o, cats).replace(/🎯 TOPICS: .*/, () => '🎯 SECTORS AND TOPICS (research EVERY topic):\n' + map);
-  const extra = o.brand ? brandTxt() : (window.ksUserBrandBlock ? ksUserBrandBlock() : '') + (window.ksEngageBlock ? ksEngageBlock() : '');
+  const extra = o.brand ? brandTxt() : (window.ksUserBrandBlock ? ksUserBrandBlock() : '') + (window.ksEngageBlock ? ksEngageBlock() : '') + (window.ksSafeBlock ? ksSafeBlock() : '');
   return [research, '', '━━ STEP 2 — SECTOR-WISE OUTPUT (follow exactly) ━━',
     'Create ' + groups.length + ' completely separate, ready-to-post news update(s), one for EACH sector above, in the same order. Never mix sectors.',
     'Put each sector inside its OWN code block (plain text) so it can be copied with one click. Write the sector name as a heading above the block.',
@@ -5986,7 +5986,7 @@ function newsPrompt(o, ot, cats){
     const instr = ot[3].replace('{n2}', n2).replace('{n}', o.n);
     t = [researchBlock(o, cats), '', '━━ STEP 2 — OUTPUT ━━', 'Using ONLY the verified findings from Step 1, create ' + instr, '', styleBlock(o), '', rulesBlock(o, cats)].join('\n');
   }
-  if(ot[3] !== 'VIDEO') t += o.brand ? brandTxt() : (window.ksUserBrandBlock ? ksUserBrandBlock() : '') + (window.ksEngageBlock ? ksEngageBlock() : '');
+  if(ot[3] !== 'VIDEO') t += o.brand ? brandTxt() : (window.ksUserBrandBlock ? ksUserBrandBlock() : '') + (window.ksEngageBlock ? ksEngageBlock() : '') + (window.ksSafeBlock ? ksSafeBlock() : '');
   return t;
 }
 function newsVideoPrompt(o, cats){
@@ -6001,7 +6001,7 @@ function newsVideoPrompt(o, cats){
     cam: vs.cam === 'auto' ? 'Choose the best camera movement for each beat' : CAM_TXT[vs.cam], aud: AUD_TXT[vs.aud], lang:o.lang, subs:vs.subs, tool:vs.tool,
     extraSpec: `  • Number of stories to cover: ${o.n}`,
     rules:['Any on-screen number, score, price or date must match the researched source exactly; add the source name on screen.','Use generic/abstract or illustrated visuals for people in the news — never fake footage that could pass as real news footage.'],
-    extra: o.brand ? brandTxt() : (window.ksUserBrandBlock ? ksUserBrandBlock() : '') + (window.ksEngageBlock ? ksEngageBlock() : '')
+    extra: o.brand ? brandTxt() : (window.ksUserBrandBlock ? ksUserBrandBlock() : '') + (window.ksEngageBlock ? ksEngageBlock() : '') + (window.ksSafeBlock ? ksSafeBlock() : '')
   });
 }
 
@@ -6759,6 +6759,41 @@ function init(){
   l.innerHTML='<input type="checkbox" id="vfOn"> 🔍 Sheet data verify + latest update jodo';
   save.parentNode.insertBefore(l,save);
   var c=document.getElementById('vfOn'); c.checked=on;
+  c.onchange=function(){on=c.checked;try{localStorage.setItem(KEY,on?'1':'0');}catch(e){} try{showToast('✅ Saved. Ab naya prompt generate karo');}catch(e){}};
+}
+if(document.readyState==='complete') setTimeout(init,0); else window.addEventListener('load',init);
+})();
+</script>
+<script id="ks-safe-js">
+/* ADD-ON: copyright, platform policy and disclaimer rules in every prompt (additive) */
+(function(){
+var KEY='ksn_safe', on=true;
+try{on=localStorage.getItem(KEY)!=='0';}catch(e){}
+window.ksSafeBlock=function(){
+  if(!on) return '';
+  return '\n\n[COPYRIGHT, POLICY AND DISCLAIMER RULES — THESE OVERRIDE ANYTHING ABOVE THAT CONFLICTS]\n'+
+  '• Original work only: write, design and compose everything fresh. Do not copy lyrics, poems, book or article text, film dialogue, melodies, question papers or another creator’s work. Summarise facts in your own words and name the source.\n'+
+  '• Songs, films and stars: you may discuss them factually, but do not reproduce lyrics or tunes, imitate a real singer’s or person’s voice or face, or use film posters, stills, characters, logos or brand marks. For music, make a new original composition in a general style.\n'+
+  '• Media: use only self-made, public-domain or properly licensed images, music, fonts and clips; say which licence or attribution is needed.\n'+
+  '• Platforms and law: follow the current community, advertising and monetisation policies of the target platform and the laws of India and of the audience’s country, including rules for print or offline use. No hate, harassment, adult or violent content, election or health misinformation, defamation, private personal data, fake endorsements, misleading claims or engagement bait.\n'+
+  '• AI disclosure: label AI-generated or altered images, audio and video as required by the platform and local law.\n'+
+  '• Disclaimers: add a short, clear one in the content’s language ONLY where needed — health or medical: educational, not medical advice; finance or market: not investment advice; legal or government scheme: check the official source; exam content: verify with the official syllabus or notice; news: based on sources available on that date; sponsored or affiliate: mark as paid promotion.\n'+
+  '• After the content, add “Before posting — check” listing anything that could risk a copyright claim or policy strike, and suggest a safe replacement. Do not promise that the content is claim-free.';
+};
+var base=window.brandingBlock;
+window.brandingBlock=function(){return base()+ksSafeBlock();};
+var gen=window.generatePrompts;
+if(gen) window.generatePrompts=function(row){
+  var out=gen.apply(this,arguments), s=ksSafeBlock();
+  if(s) Object.keys(out).forEach(function(k){if(typeof out[k]==='string'&&out[k].indexOf('[COPYRIGHT, POLICY')<0) out[k]+=s;});
+  return out;
+};
+function init(){
+  var save=document.getElementById('ksSaveProfile'); if(!save||document.getElementById('sfOn')) return;
+  var l=document.createElement('label'); l.style.cssText='display:flex;gap:7px;align-items:center;font-size:12px;font-weight:700;color:var(--accent2);margin:6px 0 10px';
+  l.innerHTML='<input type="checkbox" id="sfOn"> 🛡️ Copyright safe + Policy + Disclaimer';
+  save.parentNode.insertBefore(l,save);
+  var c=document.getElementById('sfOn'); c.checked=on;
   c.onchange=function(){on=c.checked;try{localStorage.setItem(KEY,on?'1':'0');}catch(e){} try{showToast('✅ Saved. Ab naya prompt generate karo');}catch(e){}};
 }
 if(document.readyState==='complete') setTimeout(init,0); else window.addEventListener('load',init);
