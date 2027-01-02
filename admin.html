@@ -4177,7 +4177,7 @@ var TOOLS = [
   {id:'voxai-pro',              name:'VOXAI Pro — Voice Agent',     icon:'🎙️',cat:'marketing',status:'live',       plan:'free'},
   {id:'rto-exam-pro',           name:'RTO Exam Pro',                icon:'🚗',cat:'education',status:'live',       plan:'free'},
   {id:'kspider-connect-jobs',   name:'KSpider Connect — Jobs Platform',icon:'💼',cat:'career',  status:'live',       plan:'free'},
-  {id:'ks-trademind',           name:'KS TradeMind — AI Trading Terminal',icon:'📈',cat:'finance', status:'live',       plan:'free'},
+  {id:'ks-trademind',           name:'KS TradeMind — AI Trading Terminal',icon:'📈',cat:'finance', status:'live',       plan:'free',featured:true},
   {id:'doctor-clinic-tool',     name:'Doctor Clinic Tool',          icon:'🏥',cat:'health',   status:'live',       plan:'free'},
   {id:'kspider-tools-features-adv-prompt', name:'KSpider Adv Prompt Engine',icon:'🎨',cat:'marketing',status:'live',  plan:'free'},
   {id:'kspider-social-prompt-generator', name:'Social Media Prompt Generator', icon:'🎯', cat:'marketing', status:'live', plan:'free'},
@@ -6450,10 +6450,10 @@ function loadTools(){
       var saved=results[0].data();
       Object.keys(_tools).forEach(function(id){
         var s=saved[id]||{};
-        if(s.status!==undefined) _tools[id].status=s.status;
-        if(s.plan!==undefined)   _tools[id].plan=s.plan;
-        if(s.name)               _tools[id].name=s.name;
-        if(s.displayOrder!==undefined) _tools[id].displayOrder=s.displayOrder;
+        Object.keys(s).forEach(function(k){
+          if(s[k]===undefined || ((k==='name'||k==='icon') && !s[k])) return;
+          _tools[id][k]=s[k];
+        });
       });
     }
     // Load Firebase-added tools (not in TOOLS array)
@@ -6472,7 +6472,7 @@ function loadTools(){
   });
 }
 function renderTools(){
-  var list=Object.values(_tools).sort(function(a,b){ return (a.displayOrder||0)-(b.displayOrder||0); });
+  var list=sortedTools();
   var grid=$id('tools-grid'); if(!grid) return;
   var sMap={live:'<span style="color:var(--neon);font-size:.7rem">🟢 LIVE</span>',off:'<span style="color:var(--red);font-size:.7rem">🔴 OFF</span>',coming_soon:'<span style="color:#fbbf24;font-size:.7rem">🟡 SOON</span>'};
   grid.innerHTML=list.map(function(t,i){
@@ -6485,29 +6485,40 @@ function renderTools(){
         '<label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:.75rem;color:var(--t3)">'+
           '<input type="checkbox"'+(t.status==='live'?' checked':'')+' onchange="toggleTool(\''+t.id+'\',this)" style="accent-color:var(--neon);width:14px;height:14px"> '+
           '<span id="tl-'+t.id+'">'+(t.status==='live'?'Live':'Off')+'</span></label>'+
-        '<div style="display:flex;flex-direction:column;gap:1px">'+
-          '<button class="btn btn-gh btn-sm" title="Move up" style="font-size:.6rem;padding:1px 6px;line-height:1.4"'+(i===0?' disabled':'')+' onclick="moveToolOrder(\''+t.id+'\',-1)">▲</button>'+
-          '<button class="btn btn-gh btn-sm" title="Move down" style="font-size:.6rem;padding:1px 6px;line-height:1.4"'+(i===list.length-1?' disabled':'')+' onclick="moveToolOrder(\''+t.id+'\',1)">▼</button>'+
-        '</div>'+
+        positionControls(list,t,i)+
         '<button class="btn btn-gh btn-sm" style="font-size:.68rem;padding:3px 8px" onclick="openEditTool(\''+t.id+'\')">✏️</button>'+
         (t.addedBy?'<button class="btn btn-r btn-sm" style="font-size:.68rem;padding:3px 8px" onclick="deleteFirebaseTool(\''+t.id+'\')">🗑️</button>':'')+
       '</div></div>';
   }).join('');
 }
-/* ── Manual tool display-order control (admin can move a tool up/down
-      in the homepage grid, independent of live/soon status grouping) ── */
-function moveToolOrder(id, dir){
-  var list = Object.values(_tools).sort(function(a,b){ return (a.displayOrder||0)-(b.displayOrder||0); });
-  var idx = list.findIndex(function(t){ return t.id===id; });
-  var swapIdx = idx + dir;
-  if(idx<0 || swapIdx<0 || swapIdx>=list.length) return;
-  // Swap displayOrder values between the two tools
-  var a = list[idx], b = list[swapIdx];
-  var tmp = a.displayOrder||0;
-  a.displayOrder = b.displayOrder||0;
-  b.displayOrder = tmp;
-  _tools[a.id].displayOrder = a.displayOrder;
-  _tools[b.id].displayOrder = b.displayOrder;
+/* Website wala hi order: Featured → Live → Soon → Off, uske andar aapka sequence */
+function toolGroup(t){
+  if(t.featured && t.status==='live') return 0;
+  return {live:1, maintenance:2, coming_soon:3, off:4}[t.status] || 9;
+}
+function sortedTools(){
+  function ord(t){ return (t.displayOrder!==undefined && t.displayOrder!==null) ? t.displayOrder : 9999; }
+  return Object.values(_tools).sort(function(a,b){ return (toolGroup(a)-toolGroup(b)) || (ord(a)-ord(b)); });
+}
+function positionControls(list,t,i){
+  var g=toolGroup(t), opts='';
+  list.forEach(function(o,n){
+    if(toolGroup(o)===g) opts+='<option value="'+n+'"'+(n===i?' selected':'')+'>Position '+(n+1)+'</option>';
+  });
+  return '<select class="fi" title="Tool ko is number par le jao" style="font-size:.68rem;padding:2px 4px;width:104px" onchange="setToolPosition(\''+t.id+'\',+this.value)">'+opts+'</select>'+
+    '<button class="btn btn-sm '+(t.featured?'btn-g':'btn-gh')+'" title="Featured tool website par sabse upar dikhta hai" style="font-size:.65rem;padding:2px 8px" onclick="toggleFeatured(\''+t.id+'\')">'+(t.featured?'⭐ Featured':'☆ Feature')+'</button>';
+}
+function setToolPosition(id, to){
+  var list=sortedTools();
+  var from=list.findIndex(function(t){ return t.id===id; });
+  if(from<0 || to===from || to<0 || to>=list.length) return;
+  list.splice(to,0,list.splice(from,1)[0]);
+  list.forEach(function(t,n){ t.displayOrder=n; });
+  _unsaved++; updateUnsaved(); renderTools();
+}
+function toggleFeatured(id){
+  if(!_tools[id]) return;
+  _tools[id].featured=!_tools[id].featured;
   _unsaved++; updateUnsaved(); renderTools();
 }
 function toggleTool(id,cb){
@@ -7314,6 +7325,9 @@ function saveOneToolPricing(toolId){
     data['days_'+d.key]  = d.days;
     data['label_'+d.key] = d.label;
   });
+  if(!data.enabled && confirm('Is tool ka "Active" band hai, isliye website par price nahi dikhega. Active chalu karke save karein?')){
+    data.enabled = true; if(enEl) enEl.checked = true;
+  }
   data.updatedAt = new Date().toISOString();
   data.updatedBy = _user.email;
 
@@ -7326,7 +7340,7 @@ function saveOneToolPricing(toolId){
   _toolPricingData[toolId] = data;
 
   db.collection('admin').doc('tool_pricing').set(update, {merge:true})
-    .then(function(){ toast('✅ '+((tool&&tool.name)||toolId)+' pricing saved!'); })
+    .then(function(){ toast('✅ '+((tool&&tool.name)||toolId)+(data.enabled?' pricing saved!':' saved — Active BAND hai, website par price nahi dikhega')); renderToolPricingGrid(); })
     .catch(function(e){ toast('❌ '+e.message); });
 }
 
