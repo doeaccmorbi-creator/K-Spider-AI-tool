@@ -7102,14 +7102,15 @@ function loadToolPricing(){
       renderToolPricingGrid();
     });
   }).catch(function(e){
-    _toolPricingData = {};
-    // Fallback: use whatever is in _tools or TOOLS
-    if(!Object.keys(_tools).length){
-      TOOLS.forEach(function(t){ _tools[t.id] = Object.assign({},t); });
-    }
-    renderToolPricingGrid();
-    toast('⚠️ Pricing load error: '+e.message);
+    toolPricingError(e.message);
   });
+}
+
+function toolPricingError(msg){
+  var g = document.getElementById('tool-pricing-grid');
+  if(!g) return;
+  g.innerHTML = '<div style="text-align:center;padding:30px;color:var(--t3);font-size:.8rem">⚠️ Tools load nahi hue: '+x(String(msg||'unknown error'))+
+    '<br><br><button class="btn btn-g btn-sm" onclick="loadToolPricing()">🔄 Dobara Load Karo</button></div>';
 }
 
 var _tpFilter = 'paid';   // paid | premium | franchise | free | all
@@ -12959,6 +12960,32 @@ async function dsaQbScan() {
     Object.keys(st).sort().map(function(k) { var r = st[k]; return '<tr style="border-top:1px solid var(--border)"><td>' + dsaEsc(k) + '</td><td>' + Math.round(r.exp * 100 / r.n) + '%</td><td>' + r.thin + '</td><td>' + r.img + '</td></tr>'; }).join('') + '</table>' +
     (thin.length ? '<div style="font-weight:600;margin-top:6px">Improve these explanations first</div>' + thin.map(function(t) { return '<div style="padding:3px 0">' + dsaEsc(t.q.slice(0, 90)) + ' <button class="btn btn-sm btn-gh" onclick="dsaQbFix(\'' + t.k + '\',\'' + dsaEsc(t.i) + '\')">✎ Fix</button></div>'; }).join('') : '');
 }
+</script>
+<script>
+/* Per-Tool Pricing safety loader: panel khulte hi list pakka load ho */
+(function(){
+  var panel = document.getElementById('panel-pricing');
+  var grid  = document.getElementById('tool-pricing-grid');
+  if(!panel || !grid) return;
+  var timer, watch, wasOn = false;
+  function waiting(){ return grid.textContent.indexOf('Loading') !== -1; }
+  function check(){
+    var on = panel.classList.contains('on');
+    if(on === wasOn) return;
+    wasOn = on;
+    clearTimeout(timer); clearTimeout(watch);
+    if(!on) return;
+    timer = setTimeout(function(){
+      if(grid.textContent.indexOf('Loading tools') === -1) return; // normal loader chal chuka hai
+      try { loadToolPricing(); } catch(e) { toolPricingError(e.message); }
+    }, 1200);
+    watch = setTimeout(function(){
+      if(waiting()) toolPricingError('Server se jawab nahi aaya. Internet aur admin login check karein.');
+    }, 15000);
+  }
+  new MutationObserver(check).observe(panel, {attributes:true, attributeFilter:['class']});
+  check();
+})();
 </script>
 </body>
 </html>
