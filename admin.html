@@ -667,7 +667,7 @@ input[name="ai-video-style"]:checked+.vstyle-chip,input[name="ai-video-sound-pro
           ⚙️ <strong style="color:var(--gold2)">Per-Tool Plan:</strong> Yahan har premium tool ka individual price aur duration set karo. Ye pricing user ko tool card ke "Buy Plan" button pe click karne par dikhegi. Free tools ko skip karo.
         </div>
         <div id="tool-pricing-toolbar" style="padding:12px 20px;border-bottom:1px solid var(--br);display:flex;flex-wrap:wrap;gap:10px;align-items:center">
-<input class="fi" id="tp-search" type="search" placeholder="🔍 Tool ka naam ya ID search karo..." oninput="tpSearch(this.value)" style="flex:1;min-width:200px;max-width:320px">
+<input class="fi" id="tp-search" name="tp-tool-filter" autocomplete="off" type="search" placeholder="🔍 Tool ka naam ya ID search karo..." oninput="tpSearch(this.value)" style="flex:1;min-width:200px;max-width:320px">
 <div id="tp-chips" style="display:flex;flex-wrap:wrap;gap:6px"></div>
 </div>
 <div id="tool-pricing-grid" style="padding:16px">
@@ -7127,6 +7127,9 @@ function renderToolPricingGrid(){
 
   // _tools has ALL tools (hardcoded + Firestore overrides + admin-added tools)
   var allTools = Object.values(_tools);
+  // search hamesha box me jo dikh raha hai wahi maane (chhupa hua purana text nahi)
+  var sEl = document.getElementById('tp-search');
+  if(sEl) _tpSearch = sEl.value.toLowerCase().trim();
   var cnt = {paid:0, premium:0, franchise:0, free:0, all:allTools.length};
   allTools.forEach(function(t){ var p=tpPlanOf(t); cnt[p]++; if(p!=='free') cnt.paid++; });
 
