@@ -2384,7 +2384,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
           <li><span class="ck s">✦</span> Early access to new tools</li>
           <li class="dim"><span class="ck n">—</span> Franchise / reseller rights</li>
         </ul>
-        <button class="plan-btn pb-btn-pro" onclick="openProPayment()" style="background:linear-gradient(135deg,#7c3aed,#a855f7);border:none">💎 Buy Premium — ₹2,999/year →</button>
+        <button class="plan-btn pb-btn-pro" onclick="openProPayment(_isYearly?'yearly':'monthly')" style="background:linear-gradient(135deg,#7c3aed,#a855f7);border:none">💎 Buy Premium — ₹2,999/year →</button>
         <div style="margin-top:12px;text-align:center;">
           <div style="font-size:.72rem;color:rgba(255,255,255,.5);margin-bottom:6px;">UPI ID for manual payment:</div>
           <div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;">
@@ -4166,7 +4166,11 @@ function _openToolBuyModalReal(tool, toolId, toolName, toolIcon) {
   if(ee && u2.email)  ee.value = u2.email;
   if(me && u2.mobile) me.value = u2.mobile;
 
-  // Load pricing then render duration cards
+  // Load pricing then render duration cards (har baar taaza price)
+  _tbuyPricing = null; _tbuyDefaultsLoaded = false;
+  window._tbuySelectedPrice = 0;
+  var g0 = document.getElementById('tbuy-dur-grid'); if (g0) g0.innerHTML = '⏳';
+  var a0 = document.getElementById('tbuy-amount-display'); if (a0) a0.textContent = '₹—';
   loadToolPricingData(function(pricing){
     var toolP = pricing[tool.id] || {};
     renderTbuyDurations(toolP);
@@ -4186,6 +4190,7 @@ function renderTbuyDurations(toolP) {
     {key:'1y', label:'1 Year',   days:365}
   ];
   var html = '';
+  if (toolP.enabled === false) durations = [];
   durations.forEach(function(d){
     // Use admin's individual tool price if set; otherwise fall back to global default
     // pricing so NO premium/franchise tool is ever unbuyable.
@@ -4484,7 +4489,7 @@ function launchPremiumTool(url, toolId, requiredPlan) {
    ══════════════════════════════════════════════════════ */
 function openFranchiseContact() {
   selectPayPlan('franchise');
-  openProPayment();
+  openProPayment(_isYearly?'yearly':'monthly');
 }
 
 // ═══════════════════════════════════════════════
@@ -4509,10 +4514,16 @@ function selectPayPlan(plan) {
       summary.innerHTML = '<span style="color:var(--t2);font-weight:600;">💎 Premium includes:</span><br>✦ All premium tools unlimited &nbsp;✦ Pharmacy Master Pro &nbsp;✦ WA Broadcast Pro<br>✦ Doctor Elite Pro &nbsp;✦ Priority 24hr support &nbsp;✦ Early new tool access';
     }
   }
-  window._currentPlanAmount = plan==='franchise' ? PRICES.ent.yearly : PRICES.pro.yearly;
+  window._currentPlanAmount = siteAmt(plan);
 }
 
-function openProPayment() {
+var _payBilling = 'yearly';
+function siteAmt(plan) {
+  var p = plan==='franchise' ? PRICES.ent : PRICES.pro;
+  return _payBilling==='monthly' ? p.monthly : p.yearly;
+}
+function openProPayment(billing) {
+  _payBilling = billing==='monthly' ? 'monthly' : 'yearly';
   var u = getUser();
   if (!u || !u.verified) {
     toast('Pehle register karo aur email verify karo — phir upgrade karo!', 'warn', 5000);
@@ -4528,8 +4539,8 @@ function openProPayment() {
   if(m && u.mobile) m.value=u.mobile;
   // Update plan prices from PRICES object
   var pp=document.getElementById('ppc-premium-price'), fp=document.getElementById('ppc-franchise-price');
-  if(pp) pp.innerHTML='₹'+PRICES.pro.yearly.toLocaleString('en-IN')+'<span style="font-size:.65rem;font-weight:500;color:var(--t3);">/yr</span>';
-  if(fp) fp.innerHTML='₹'+PRICES.ent.yearly.toLocaleString('en-IN')+'<span style="font-size:.65rem;font-weight:500;color:var(--t3);">/yr</span>';
+  if(pp) pp.innerHTML='₹'+siteAmt('premium').toLocaleString('en-IN')+'<span style="font-size:.65rem;font-weight:500;color:var(--t3);">'+(_payBilling==='monthly'?'/mo':'/yr')+'</span>';
+  if(fp) fp.innerHTML='₹'+siteAmt('franchise').toLocaleString('en-IN')+'<span style="font-size:.65rem;font-weight:500;color:var(--t3);">'+(_payBilling==='monthly'?'/mo':'/yr')+'</span>';
   selectPayPlan(_selectedPlan);
 }
 
@@ -4560,7 +4571,7 @@ function payOnlineSite() {
   KS_razorpayPay({
     kind: 'site',
     plan: _selectedPlan === 'franchise' ? 'franchise' : 'premium',
-    billing: 'yearly',
+    billing: _payBilling,
     name: (document.getElementById('pay-name')||{}).value || u.name || '',
     mobile: (document.getElementById('pay-mobile')||{}).value || u.mobile || ''
   });
@@ -4598,11 +4609,11 @@ function payOnlineTool() {
 
 function proceedUPIPayment() {
   if(!validatePayForm()) return;
-  var amount = _selectedPlan==='franchise' ? PRICES.ent.yearly : PRICES.pro.yearly;
+  var amount = siteAmt(_selectedPlan);
   var upiEl=document.getElementById('upi-pay-amount');
   var lblEl=document.getElementById('upi-pay-plan-label');
   if(upiEl) upiEl.textContent='₹'+amount.toLocaleString('en-IN');
-  if(lblEl) lblEl.textContent='• '+(_selectedPlan==='franchise'?'Franchise':'Premium')+' Plan • 365 Days';
+  if(lblEl) lblEl.textContent='• '+(_selectedPlan==='franchise'?'Franchise':'Premium')+' Plan • '+(_payBilling==='monthly'?30:365)+' Days';
   document.getElementById('pay-utr').value='';
   document.getElementById('pay-note').value='';
   goPayStep(2);
@@ -4638,14 +4649,14 @@ function submitUPIPayment() {
   var name  =(document.getElementById('pay-name')||{}).value||'';
   var email =(document.getElementById('pay-email')||{}).value||'';
   var mobile=(document.getElementById('pay-mobile')||{}).value||'';
-  var amount=_selectedPlan==='franchise'?PRICES.ent.yearly:PRICES.pro.yearly;
+  var amount=siteAmt(_selectedPlan);
   var orderId='KS-'+Date.now().toString(36).toUpperCase();
   _paymentOrderId=orderId;
 
   var u=getUser()||{};
   var paymentDoc={
     orderId:orderId, userEmail:email, userName:name, userMobile:mobile,
-    planType:_selectedPlan, amount:amount, utr:utr.trim(), note:note,
+    planType:_selectedPlan, billing:_payBilling, amount:amount, utr:utr.trim(), note:note,
     status:'pending', type:'upi_offline', paymentMethod:'upi_manual',
     submittedAt:new Date().toISOString(),
     userID:email.replace(/[.#$\/\[\]]/g,'_')
@@ -4713,7 +4724,7 @@ function submitUPIPayment() {
 function sendWhatsAppPayment() {
   var name=(document.getElementById('pay-name')||{}).value||'';
   var email=(document.getElementById('pay-email')||{}).value||'';
-  var amount=_selectedPlan==='franchise'?PRICES.ent.yearly:PRICES.pro.yearly;
+  var amount=siteAmt(_selectedPlan);
   var msg='Namaste! K Spider AI '+(_selectedPlan==='franchise'?'Franchise':'Premium')+' plan ke liye payment karna chahta/chahti hun.\nName: '+name+'\nEmail: '+email+'\nPlan: '+_selectedPlan.toUpperCase()+'\nAmount: ₹'+amount+'\nPlease UPI ID share karein ya confirm karein.';
   window.open('https://wa.me/919099928877?text='+encodeURIComponent(msg),'_blank');
 }
@@ -5814,10 +5825,22 @@ var PRICES = {
 };
 
 // Load pricing from Firestore and update pricing section
+function loadAdPrices(db) {
+  db.collection('admin').doc('campaign_pricing').get().then(function(doc){
+    var sel = document.getElementById('adv-duration');
+    if (!doc.exists || !sel) return;
+    var d = doc.data();
+    Array.prototype.forEach.call(sel.options, function(o){
+      var v = Number(d[o.value.replace(' ','')]);
+      if (v > 0) o.textContent = o.value.replace(/\b[a-z]/g, function(c){ return c.toUpperCase(); }) + ' — ₹' + v.toLocaleString('en-IN');
+    });
+  }).catch(function(){});
+}
 function loadAndApplyPricing() {
   try {
     var db = (typeof KS !== 'undefined' && KS.db) ? KS.db : (_db || null);
     if (!db) return;
+    loadAdPrices(db);
     db.collection('admin').doc('pricing').get().then(function(doc) {
       if (!doc.exists) return;
       var p = doc.data();
@@ -5839,7 +5862,36 @@ function loadAndApplyPricing() {
   } catch(e) {}
 }
 
+// Page ke fixed text me likhe price bhi admin ke price se badlo
+var _priceNodes = null;
+function syncStaticPrices() {
+  if (!_priceNodes) {
+    _priceNodes = [];
+    var w = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT), n;
+    while ((n = w.nextNode())) {
+      var el = n.parentElement;
+      if (!el || (el.tagName==='SCRIPT' && el.type!=='application/ld+json') || el.tagName==='STYLE') continue;
+      if (el.closest('#upi-pay-amount,#conf-amount,#ppc-premium-price,#ppc-franchise-price,.pb-btn-pro')) continue;
+      if (/₹\s?(2,?999|9,?999|250\/month)(?![\d,])/.test(n.nodeValue)) _priceNodes.push({node:n, text:n.nodeValue});
+    }
+  }
+  function f(v){ return '₹' + Number(v).toLocaleString('en-IN'); }
+  _priceNodes.forEach(function(o){
+    o.node.nodeValue = o.text
+      .replace(/₹\s?2,?999(?![\d,])/g, f(PRICES.pro.yearly))
+      .replace(/₹\s?9,?999(?![\d,])/g, f(PRICES.ent.yearly))
+      .replace(/₹250\/month/g, f(Math.floor(PRICES.pro.yearly/12)+1) + '/month');
+  });
+  var sb = document.getElementById('save-badge');
+  if (sb) {
+    var pct = Math.round((1 - PRICES.pro.yearly/(PRICES.pro.monthly*12))*100);
+    sb.textContent = 'Save ' + pct + '%';
+    sb.style.display = pct>0 ? '' : 'none';
+  }
+}
+
 function applyPricingToDOM() {
+  syncStaticPrices();
   var _isY = typeof _isYearly !== 'undefined' ? _isYearly : false;
   // Pro plan price
   var proAmt = document.getElementById('pro-amt');
